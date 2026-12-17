@@ -654,6 +654,7 @@
       color: var(--text-muted);
     }
     .footer-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .footer-note a, .safety-box a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
 
     .reopen-btn {
       position: fixed;
@@ -987,7 +988,7 @@
       <header class="card-header">
         <div>
           <h1 class="brand-title">PlowWatch</h1>
-          <p class="brand-sub">Live winter roads for northern Illinois</p>
+          <p class="brand-sub">Winter road conditions for northern Illinois</p>
         </div>
         <div class="header-actions">
           <button id="btnRefresh" class="icon-btn" type="button" title="Check again now" aria-label="Check again now">
@@ -1022,8 +1023,8 @@
           <button id="btnRetry" class="text-link-btn retry-btn hidden" type="button">Try again</button>
           <ul class="peek-legend" aria-label="Road colors">
             <li><span class="legend-swatch" style="background: var(--road-clear);"></span>Clear</li>
-            <li><span class="legend-swatch" style="background: var(--road-caution);"></span>Partly</li>
-            <li><span class="legend-swatch" style="background: var(--road-mostly);"></span>Mostly</li>
+            <li><span class="legend-swatch" style="background: var(--road-caution);"></span>Partly covered</li>
+            <li><span class="legend-swatch" style="background: var(--road-mostly);"></span>Mostly covered</li>
             <li><span class="legend-swatch" style="background: var(--road-heavy);"></span>Covered</li>
             <li><span class="legend-swatch dashed"></span>No report</li>
           </ul>
@@ -1112,7 +1113,7 @@
       </div>
 
       <footer class="card-footer">
-        <span class="footer-note">Check IDOT for official notices.</span>
+        <span class="footer-note"><a href="https://www.gettingaroundillinois.com/" target="_blank" rel="noopener noreferrer">IDOT’s official road map</a></span>
         <button id="btnOpenDataInfo" class="text-link-btn" type="button">About the data</button>
       </footer>
     </div>
@@ -1121,10 +1122,10 @@
   <div class="top-right-stack">
     <div class="map-controls-row">
       <div class="map-style-switch" role="group" aria-label="Map background">
-        <button class="style-btn active" type="button" data-mapstyle="clean" aria-pressed="true">Simple</button>
+        <button class="style-btn active" type="button" data-mapstyle="clean" aria-pressed="true">Plain map</button>
         <button class="style-btn" type="button" data-mapstyle="streets" aria-pressed="false">Street map</button>
       </div>
-      <button id="btnWeather" class="map-btn on hidden" type="button" title="Weather effect" aria-label="Weather effect" aria-pressed="true">
+      <button id="btnWeather" class="map-btn on hidden" type="button" title="Show falling snow or rain" aria-label="Show falling snow or rain" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 9a3.5 3.5 0 0 1 0 7z"/><line x1="9" y1="19" x2="9" y2="21"/><line x1="13" y1="19" x2="13" y2="21"/></svg>
       </button>
       <button id="btnLocate" class="map-btn" type="button" title="Show my location" aria-label="Show my location">
@@ -1170,11 +1171,20 @@
       <div id="sourceList" class="source-list"></div>
 
       <p class="safety-box">
-        <strong>Highway colors</strong> come from the Illinois Department of Transportation's winter road reports. IDOT rates each maintenance area as a whole, so a whole stretch of highway shares one color.
+        <strong>Highway colors</strong> come from winter road reports by the Illinois Department of Transportation (IDOT). IDOT rates each stretch of highway it plows as a whole, so a long stretch shares one color. IDOT describes its three snow levels this way:
+        <br /><br />
+        <strong>Partly covered:</strong> Traffic lanes are mostly clear. A small ribbon of snow may still be on the road and shoulders.<br />
+        <strong>Mostly covered:</strong> The road is almost entirely covered. It has had some treatment, but large parts still have snow or ice.<br />
+        <strong>Covered:</strong> The road is completely covered. It may have had some treatment.<br />
+        <br />
+        <strong>Clear</strong> means IDOT reports no snow or ice on that stretch.<br />
+        <strong>No report</strong> means IDOT hasn’t rated that road.
+        <br /><br />
+        IDOT’s own map is at <a href="https://www.gettingaroundillinois.com/" target="_blank" rel="noopener noreferrer">Getting Around Illinois</a>.
         <br /><br />
         <strong>Local streets</strong> show up when you zoom in. They stay gray because villages don't publish plow reports. In Chicago, streets the city plowed in the last 12 hours turn green.
         <br /><br />
-        <strong>Falling snow or rain</strong> on the map means the nearest National Weather Service airport station (O’Hare, DuPage, Aurora or Rockford) is reporting it right now. The button next to the map switch turns it off.
+        <strong>Falling snow or rain</strong> on the map means the nearest National Weather Service airport station (O’Hare, DuPage, Aurora or Rockford) is reporting it now. Weather alerts come from the <a href="https://www.weather.gov/lot/" target="_blank" rel="noopener noreferrer">National Weather Service in Chicago</a>. The button next to the map switch turns the falling snow off.
         <br /><br />
         <strong>Use this as a guide.</strong> Check IDOT, the Illinois Tollway and your village for official notices.
         <br /><br />
@@ -1283,25 +1293,25 @@
 
       const feedStatus = {
         idot: {
-          title: 'Highway conditions (IDOT)',
+          title: 'State highway conditions',
           state: 'loading',
           badge: 'Checking…',
           detail: 'Checking IDOT\u2019s winter road reports.'
         },
         nws: {
-          title: 'Weather alerts (National Weather Service)',
+          title: 'Weather alerts',
           state: 'loading',
           badge: 'Checking…',
           detail: 'Checking for winter advisories and warnings.'
         },
         streets: {
-          title: 'Local streets (OpenStreetMap)',
+          title: 'Local streets',
           state: 'idle',
-          badge: 'Zoom in',
+          badge: 'Zoom in to load',
           detail: 'Zoom in on a town to load its streets.'
         },
         chicagoPlow: {
-          title: 'Chicago plows (City of Chicago)',
+          title: 'Chicago city plows',
           state: 'loading',
           badge: 'Checking…',
           detail: 'Checking the city\u2019s live plow GPS feed.',
@@ -1449,7 +1459,7 @@
         countyLayerGroup.clearLayers();
         const chi = PW && PW.places.find(p => p.name === 'Chicago');
         if (chi) {
-          const label = chicagoOutline ? chicagoOutline.getTooltip().getContent() : 'Live city plows';
+          const label = chicagoOutline ? chicagoOutline.getTooltip().getContent() : 'Chicago city plows';
           chicagoOutline = L.polygon(chi.rings, {
             interactive: false, color: getCssColor('--text-secondary'), weight: 1.2, opacity: 0.5, dashArray: '2, 5', fill: false
           }).bindTooltip(label, { permanent: true, direction: 'center', className: 'county-label' }).addTo(countyLayerGroup);
@@ -1557,7 +1567,7 @@
       let idotCheckedAt = 0;
 
       async function fetchIdotHighways() {
-        if (!idotCheckedAt) setMainStatus('loading', 'Checking road reports…', 'Checking IDOT');
+        if (!idotCheckedAt) setMainStatus('loading', 'Checking road reports…', 'Checking state highway reports');
         feedStatus.idot.state = 'loading';
         feedStatus.idot.badge = 'Checking…';
 
@@ -1588,23 +1598,23 @@
           idotCheckedAt = Date.now();
           renderIdotHighways();
 
-          const checked = 'Checked ' + clockTime(idotCheckedAt);
+          const checked = 'Highway reports checked at ' + clockTime(idotCheckedAt);
           idotSummary = conditionsSummary(filtered);
           setMainStatus('live', idotSummary, checked);
           feedStatus.idot.state = 'live';
-          feedStatus.idot.badge = 'Live';
-          feedStatus.idot.detail = `${checked}. IDOT rates ${filtered.length} maintenance areas across the six counties. IDOT doesn't say when each rating last changed, so PlowWatch shows when it last checked.`;
+          feedStatus.idot.badge = 'Up to date';
+          feedStatus.idot.detail = `${checked}. IDOT rates each stretch of highway it plows (it calls these maintenance areas). This report has ${filtered.length} of them in the six counties. IDOT doesn\u2019t say when each rating last changed, so PlowWatch shows when it last checked.`;
         } catch (err) {
           feedStatus.idot.state = 'error';
           feedStatus.idot.badge = 'Unavailable';
           feedStatus.idot.detail = 'Couldn\u2019t reach IDOT. PlowWatch will try again in 2 minutes.';
           if (idotCheckedAt) {
             const mins = Math.round((Date.now() - idotCheckedAt) / 60000);
-            setMainStatus('error', idotSummary, mins >= 15 ? `Couldn't reach IDOT · this report is ${mins} min old` : `Couldn't reach IDOT · showing ${clockTime(idotCheckedAt)} report`);
+            setMainStatus('error', idotSummary, mins >= 15 ? `Couldn\u2019t reach IDOT. This report is ${mins} minutes old.` : `Couldn\u2019t reach IDOT. Showing the ${clockTime(idotCheckedAt)} report.`);
           } else {
             idotHighways = [];
             idotLayerGroup.clearLayers();
-            setMainStatus('error', 'Road reports are unavailable right now', "Couldn't reach IDOT · trying again in 2 min");
+            setMainStatus('error', 'Road reports are unavailable right now', 'Couldn\u2019t reach IDOT. Trying again in 2 minutes.');
           }
         }
         renderDataInfoModal();
@@ -1621,7 +1631,7 @@
         const names = Object.keys(worst).sort((a, b) => worst[b] - worst[a]);
         if (!names.length) return 'Highways are clear in all six counties';
         const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-        return (names.length === 6 ? 'Snow on highways in all six counties' : `Snow on highways in ${list} count${names.length === 1 ? 'y' : 'ies'}`);
+        return (names.length === 6 ? 'Snow or ice on highways in all six counties' : `Snow or ice on highways in ${list} count${names.length === 1 ? 'y' : 'ies'}`);
       }
 
       function clockTime(ms) {
@@ -1739,15 +1749,18 @@
           alertsCheckedAt = Date.now();
           if (alerts.length > 0) {
             const firstEvent = (alerts[0].properties && alerts[0].properties.event) || 'Weather alert';
-            summaryEl.textContent = lastAlertSummary = alerts.length === 1 ? firstEvent : `${firstEvent} + ${alerts.length - 1} more`;
+            summaryEl.textContent = lastAlertSummary = alerts.length === 1 ? firstEvent : `${firstEvent} and ${alerts.length - 1} more alert${alerts.length > 2 ? 's' : ''}`;
 
             listEl.innerHTML = alerts.map(a => {
               const p = a.properties || {};
-              const exp = p.expires ? new Date(p.expires).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+              const end = p.ends || p.expires;
+              const d = end ? new Date(end) : null;
+              const until = d ? `until ${clockTime(+d)}${d.toDateString() === new Date().toDateString() ? ' today' : ' ' + d.toLocaleDateString([], { weekday: 'long' })}` : '';
+              const areas = String(p.areaDesc || '').split(';').map(x => x.trim()).filter(Boolean);
+              const areaText = areas.length > 1 ? areas.slice(0, -1).join(', ') + ' and ' + areas[areas.length - 1] : areas.join('');
               return `<div class="alert-entry">
-                <strong>${escapeHtml(p.headline || p.event || 'Weather alert')}</strong>
-                <div>${escapeHtml(p.areaDesc || '')}</div>
-                ${exp ? `<div style="opacity:0.8;margin-top:2px;">Until ${escapeHtml(exp)}</div>` : ''}
+                <strong>${escapeHtml((p.event || 'Weather alert') + (until ? ' ' + until : ''))}</strong>
+                <div>${escapeHtml(areaText)}</div>
               </div>`;
             }).join('');
 
@@ -1917,13 +1930,13 @@
           });
           plowsCheckedAt = now;
           const n = plows.size;
-          status.textContent = n ? `${n} Chicago plow${n === 1 ? '' : 's'} out right now` : 'No Chicago plows out right now';
-          if (chicagoOutline) chicagoOutline.setTooltipContent(n ? 'Live city plows' : 'Live city plows · none out');
+          status.textContent = n ? `${n} Chicago city plow${n === 1 ? '' : 's'} out now` : 'No Chicago city plows out now';
+          if (chicagoOutline) chicagoOutline.setTooltipContent(n ? 'Chicago city plows' : 'Chicago city plows: none out');
           feedStatus.chicagoPlow.state = 'live';
           feedStatus.chicagoPlow.badge = n ? `${n} out` : 'None out';
           feedStatus.chicagoPlow.detail = `Checked ${clockTime(now)}. Truck positions from the City of Chicago, updated about every 30 seconds. Trucks move smoothly between GPS updates. The suburbs, the counties and IDOT don't publish plow locations.`;
         } catch (err) {
-          status.textContent = plowsCheckedAt ? `Couldn't reach Chicago plows · showing ${clockTime(plowsCheckedAt)}` : "Couldn't reach Chicago plows · retrying";
+          status.textContent = plowsCheckedAt ? `Couldn\u2019t reach Chicago plows. Showing ${clockTime(plowsCheckedAt)}.` : 'Couldn\u2019t reach Chicago plows. Trying again.';
           feedStatus.chicagoPlow.state = 'error';
           feedStatus.chicagoPlow.badge = 'Unavailable';
           feedStatus.chicagoPlow.detail = 'Couldn\u2019t reach the city\u2019s plow feed. PlowWatch will try again in 30 seconds.';
@@ -2005,7 +2018,7 @@
           hint.textContent = 'Zoom in to see local streets';
           hint.classList.remove('hidden');
           feedStatus.streets.state = 'idle';
-          feedStatus.streets.badge = 'Zoom in';
+          feedStatus.streets.badge = 'Zoom in to load';
           feedStatus.streets.detail = 'Zoom in on a town to load its streets from OpenStreetMap.';
           renderDataInfoModal();
           return;
@@ -2056,9 +2069,9 @@
 
         const hint = document.getElementById('zoomHint');
         if (!data || !Array.isArray(data.elements)) {
-          hint.textContent = "Couldn't load local streets · move the map to try again";
+          hint.textContent = 'Couldn\u2019t load local streets. Move the map to try again.';
           feedStatus.streets.state = 'error';
-          feedStatus.streets.badge = 'Busy';
+          feedStatus.streets.badge = 'Not available';
           feedStatus.streets.detail = "OpenStreetMap's street server didn't answer. Highway conditions still work.";
           renderDataInfoModal();
           return;
@@ -2083,7 +2096,7 @@
           });
 
           line.bindTooltip(
-            `<strong>${escapeHtml(name)}</strong><br/>No Report (local street)`,
+            `<strong>${escapeHtml(name)}</strong><br/>No report. Your village plows this street.`,
             { sticky: true, direction: 'top', className: 'road-tooltip' }
           );
 
@@ -2101,9 +2114,9 @@
           drawn++;
         });
 
-        hint.textContent = `${drawn} local streets · no plow reports`;
+        hint.textContent = `${drawn} local streets. No plow reports.`;
         feedStatus.streets.state = 'live';
-        feedStatus.streets.badge = `Live (${drawn})`;
+        feedStatus.streets.badge = `${drawn} streets`;
         feedStatus.streets.detail = `${drawn} streets in view, from OpenStreetMap. Villages don't publish plow reports, so they stay gray.`;
         renderDataInfoModal();
       }
@@ -2205,7 +2218,7 @@
           `);
         });
 
-        if (!searched) items.push(`<div class="search-item-meta" style="padding:10px 14px;">Press Enter to search towns and addresses</div>`);
+        if (!searched) items.push(`<div class="search-item-meta" style="padding:10px 14px;">Press Enter or Search to look up towns and addresses</div>`);
         else if (!places.length) items.push(`<div class="search-item-meta" style="padding:10px 14px;">No places found for \u201c${escapeHtml(query)}\u201d. Try adding the town.</div>`);
         {
           searchDropdown.innerHTML = items.join('');
@@ -2455,11 +2468,11 @@
 
         // Verdict = the worst condition on the drive, in the legend's words. Little reported = say so.
         const r = v => +v.toFixed(1);
-        let badgeText = 'Few reports on this route';
+        let badgeText = 'Not enough reports for this route';
         let pillClass = 'pill-none';
-        if (coveredMiles >= 0.3) { badgeText = 'Snow-covered stretches'; pillClass = 'pill-heavy'; }
-        else if (mostlyMiles >= 0.3) { badgeText = 'Mostly covered stretches'; pillClass = 'pill-mostly'; }
-        else if (cautionMiles >= 0.3) { badgeText = 'Partly covered stretches'; pillClass = 'pill-caution'; }
+        if (coveredMiles >= 0.3) { badgeText = 'Covered in places'; pillClass = 'pill-heavy'; }
+        else if (mostlyMiles >= 0.3) { badgeText = 'Mostly covered in places'; pillClass = 'pill-mostly'; }
+        else if (cautionMiles >= 0.3) { badgeText = 'Partly covered in places'; pillClass = 'pill-caution'; }
         else if (clearMiles >= 0.5) { badgeText = noReportMiles > clearMiles ? 'Clear where reported' : 'Clear'; pillClass = 'pill-clear'; }
 
         const worstSev = coveredMiles >= 0.3 ? 4 : mostlyMiles >= 0.3 ? 3 : cautionMiles >= 0.3 ? 2 : 0;
@@ -2578,10 +2591,11 @@
       function renderRouteCards() {
         const fastest = activeRoutes[0];
         let alt = 1;
+        const others = activeRoutes.filter((rt, i) => i > 0 && !hasLessSnow(rt, fastest)).length;
         routeResultsEl.innerHTML = activeRoutes.map((rt, idx) => {
           const isSelected = idx === selectedRouteIdx;
-          const title = idx === 0 ? 'Fastest' : hasLessSnow(rt, fastest) ? 'Less snow' : 'Alternate ' + alt++;
-          const extra = idx > 0 && rt.minutes > fastest.minutes ? ` (+${rt.minutes - fastest.minutes})` : '';
+          const title = idx === 0 ? 'Fastest' : hasLessSnow(rt, fastest) ? 'Less snow' : others > 1 ? 'Other route ' + alt++ : 'Other route';
+          const extra = idx > 0 && rt.minutes > fastest.minutes ? ` (${rt.minutes - fastest.minutes} min longer)` : '';
           const parts = [];
           if (rt.coveredMiles) parts.push(`${rt.coveredMiles} mi covered`);
           if (rt.mostlyMiles) parts.push(`${rt.mostlyMiles} mi mostly covered`);
@@ -2600,7 +2614,7 @@
                 <span>${rt.miles} mi</span>
               </div>
               ${rt.worstLine ? `<p class="route-worst">${escapeHtml(rt.worstLine)}</p>` : ''}
-              <p class="route-detail-line">${escapeHtml(parts.join(' · ') || 'No highway reports along this drive')}</p>
+              <p class="route-detail-line">${escapeHtml(parts.join(', ') || 'No highway reports along this drive')}</p>
             </button>
           `;
         }).join('') + '<p class="route-note">Times are for normal traffic. Allow extra time for snow.</p>';
@@ -2683,7 +2697,7 @@
         const head = document.getElementById('mainStatusText');
         if (head.textContent !== text && state !== 'loading') announce(text);
         head.textContent = text;
-        document.getElementById('mainStatusTime').textContent = state === 'live' ? 'Live · ' + meta : (meta || 'Checking');
+        document.getElementById('mainStatusTime').textContent = meta || 'Checking';
       }
 
       function renderDataInfoModal() {
@@ -2865,7 +2879,7 @@
       document.addEventListener('visibilitychange', refreshIfDue);
 
       // ---- Weather overlay: the latest real NWS observation near the map center, drawn as falling snow or rain ----
-      const WX_STATIONS = [['KORD', 'O\u2019Hare', 41.9786, -87.9048], ['KDPA', 'DuPage', 41.9078, -88.2486], ['KARR', 'Aurora', 41.7719, -88.4757], ['KRFD', 'Rockford', 42.1954, -89.0972]];
+      const WX_STATIONS = [['KORD', 'O\u2019Hare Airport', 41.9786, -87.9048], ['KDPA', 'DuPage Airport', 41.9078, -88.2486], ['KARR', 'Aurora Airport', 41.7719, -88.4757], ['KRFD', 'Rockford Airport', 42.1954, -89.0972]];
       function weatherFromObs(p) {
         if (!p || (p.timestamp && Date.now() - Date.parse(p.timestamp) > 90 * 60000)) return null;
         const pw = (Array.isArray(p.presentWeather) ? p.presentWeather : []).filter(w => w.intensity !== 'in_vicinity');
