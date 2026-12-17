@@ -573,6 +573,15 @@
     .search-item-meta { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 
     /* ---------- Road colors: one compact key ---------- */
+    .drive-form .only-results, .drive-summary { display: none; }
+    .drive-form.has-results .only-results { display: inline-flex; align-items: center; }
+    .drive-form.has-results .drive-summary { display: block; margin: 0; font-size: 15px; font-weight: 700; }
+    .drive-form.has-results .field-group, .drive-form.has-results #btnRunDrive, .drive-form.has-results .swap-row { display: none; }
+    .swap-row { display: flex; justify-content: flex-end; margin: -6px 0; }
+    .peek-legend { display: none; margin: 0; padding: 0; list-style: none; gap: 4px 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+    .peek-legend li { display: flex; align-items: center; gap: 5px; }
+    .peek-legend .legend-swatch { width: 12px; }
+    .retry-btn { align-self: flex-start; min-height: 44px; margin-top: 2px; }
     .legend-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
     .legend-item { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text-primary); }
     .legend-swatch { width: 18px; height: 4px; border-radius: 2px; flex-shrink: 0; }
@@ -910,6 +919,7 @@
       .card-body { gap: 14px; padding-bottom: 14px; }
       body:not(.sheet-open) .sheet-more,
       body:not(.sheet-open) .card-footer { display: none; }
+      body:not(.sheet-open) .peek-legend { display: flex; }
       .live-strip-text { font-size: 17px; }
       #btnCollapse svg { transform: rotate(90deg); }
       body.sheet-open #btnCollapse svg { transform: rotate(-90deg); }
@@ -984,6 +994,14 @@
           <p class="live-meta"><span id="mainStatusDot" class="status-dot loading"></span><span id="mainStatusTime">Checking</span></p>
           <p id="mainStatusText" class="live-strip-text">Checking road reports…</p>
           <p id="plowStatus" class="plow-status">Checking Chicago plows…</p>
+          <button id="btnRetry" class="text-link-btn retry-btn hidden" type="button">Try again</button>
+          <ul class="peek-legend" aria-label="Road colors">
+            <li><span class="legend-swatch" style="background: var(--road-clear);"></span>Clear</li>
+            <li><span class="legend-swatch" style="background: var(--road-caution);"></span>Partly</li>
+            <li><span class="legend-swatch" style="background: var(--road-mostly);"></span>Mostly</li>
+            <li><span class="legend-swatch" style="background: var(--road-heavy);"></span>Covered</li>
+            <li><span class="legend-swatch dashed"></span>No report</li>
+          </ul>
         </section>
 
         <section class="drive-box" aria-label="Check my drive">
@@ -997,11 +1015,16 @@
               <label for="driveFrom" class="field-label">From</label>
               <input id="driveFrom" class="text-input" type="text" autocomplete="street-address" placeholder="Address or town" required />
             </div>
+            <div class="swap-row">
+              <button id="btnSwapDrive" class="text-link-btn" type="button" aria-label="Swap From and To">⇅ Swap</button>
+            </div>
             <div class="field-group">
               <label for="driveTo" class="field-label">To</label>
               <input id="driveTo" class="text-input" type="text" autocomplete="off" placeholder="Work, school, or anywhere" required />
             </div>
+            <p id="driveSummary" class="drive-summary"></p>
             <div class="drive-btn-row">
+              <button id="btnEditDrive" class="text-link-btn only-results" type="button">Edit</button>
               <button id="btnRunDrive" class="btn-primary" type="submit">Check roads</button>
               <button id="btnClearDrive" class="text-link-btn" type="button">Cancel</button>
             </div>
@@ -2202,10 +2225,19 @@
       }
 
       btnOpenDriveCta.addEventListener('click', () => setDriveOpen(true));
+      document.getElementById('btnSwapDrive').addEventListener('click', () => {
+        const f = document.getElementById('driveFrom'), t = document.getElementById('driveTo');
+        [f.value, t.value] = [t.value, f.value];
+      });
+      document.getElementById('btnEditDrive').addEventListener('click', () => {
+        driveForm.classList.remove('has-results');
+        document.getElementById('driveFrom').focus();
+      });
 
       // Cancel: clear the drive and fold the form back into the one button
       document.getElementById('btnClearDrive').addEventListener('click', () => {
         setDriveOpen(false);
+        driveForm.classList.remove('has-results');
         document.getElementById('driveFrom').value = '';
         document.getElementById('driveTo').value = '';
         routeLayerGroup.clearLayers();
@@ -2265,8 +2297,10 @@
           driveStatusMsg.classList.add('hidden');
           drawRoutesOnMap();
           renderRouteCards();
+          document.getElementById('driveSummary').textContent = fromText + ' to ' + toText;
+          driveForm.classList.add('has-results');
           if (window.matchMedia('(max-width: 760px)').matches) document.body.classList.add('sheet-open');
-          routeResultsEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          driveForm.scrollIntoView({ block: 'start', behavior: 'smooth' });
         } catch (err) {
           showDriveMessage(err.message || 'Couldn\u2019t check the drive right now. Try again in a moment.', true);
         } finally {
@@ -2529,6 +2563,7 @@
 
       // meta: the small line about the feed itself ("Live · Checked 6:02 AM"); text: what the roads are like
       function setMainStatus(state, text, meta) {
+        document.getElementById('btnRetry').classList.toggle('hidden', state !== 'error');
         document.getElementById('mainStatusDot').className = 'status-dot ' + state;
         document.getElementById('mainStatusText').textContent = text;
         document.getElementById('mainStatusTime').textContent = state === 'live' ? 'Live · ' + meta : (meta || 'Checking');
@@ -2689,6 +2724,7 @@
         }
       }
       document.getElementById('btnRefresh').addEventListener('click', refreshAll);
+      document.getElementById('btnRetry').addEventListener('click', refreshAll);
       const refreshIfDue = () => { if (!document.hidden && Date.now() - lastRefresh >= REFRESH_MS) refreshAll(); };
       setInterval(refreshIfDue, 15000);
       document.addEventListener('visibilitychange', refreshIfDue);
