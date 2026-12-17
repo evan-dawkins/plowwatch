@@ -42,9 +42,13 @@
       --road-clear-bg: #E7F6EE;
       --road-clear-text: #135D3B;
 
-      --road-caution: #D97706;
-      --road-caution-bg: #FEF3C7;
-      --road-caution-text: #92400E;
+      --road-caution: #CA9A04;
+      --road-caution-bg: #FEF6C7;
+      --road-caution-text: #7A5A00;
+
+      --road-mostly: #EA6A0C;
+      --road-mostly-bg: #FFEDD5;
+      --road-mostly-text: #9A3412;
 
       --road-heavy: #DC2626;
       --road-heavy-bg: #FEE2E2;
@@ -101,9 +105,13 @@
       --road-clear-bg: #153528;
       --road-clear-text: #A7F3D0;
 
-      --road-caution: #FBBF24;
-      --road-caution-bg: #3D2D12;
-      --road-caution-text: #FDE68A;
+      --road-caution: #FACC15;
+      --road-caution-bg: #3A3210;
+      --road-caution-text: #FEF08A;
+
+      --road-mostly: #FB923C;
+      --road-mostly-bg: #3F2412;
+      --road-mostly-text: #FED7AA;
 
       --road-heavy: #F87171;
       --road-heavy-bg: #3F1C1C;
@@ -779,6 +787,7 @@
     }
     .pill-clear { background: var(--road-clear-bg); color: var(--road-clear-text); }
     .pill-caution { background: var(--road-caution-bg); color: var(--road-caution-text); }
+    .pill-mostly { background: var(--road-mostly-bg); color: var(--road-mostly-text); }
     .pill-heavy { background: var(--road-heavy-bg); color: var(--road-heavy-text); }
     .pill-none { background: var(--road-none-bg); color: var(--road-none-text); }
 
@@ -1259,19 +1268,23 @@
           <div class="legend-grid">
             <div class="legend-item">
               <span class="legend-swatch" style="background: var(--road-clear);"></span>
-              <span>Clear / Wet</span>
+              <span>Clear</span>
             </div>
             <div class="legend-item">
               <span class="legend-swatch" style="background: var(--road-caution);"></span>
-              <span>Partly Covered</span>
+              <span>Partly covered</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch" style="background: var(--road-mostly);"></span>
+              <span>Mostly covered</span>
             </div>
             <div class="legend-item">
               <span class="legend-swatch" style="background: var(--road-heavy);"></span>
-              <span>Heavy Snow</span>
+              <span>Covered</span>
             </div>
             <div class="legend-item">
               <span class="legend-swatch dashed"></span>
-              <span>No Report</span>
+              <span>No report</span>
             </div>
           </div>
         </div>
@@ -1676,24 +1689,16 @@
       // =====================================================================
       // 4. ROAD COLOR CLASSIFICATION (Green / Amber / Red / Soft Gray)
       // =====================================================================
+      // IDOT's four exact Condition values (its own legend swaps two labels, so map the raw text).
+      const IDOT_LEVELS = {
+        'clear': { key: 'clear', label: 'Clear', colorVar: '--road-clear', pillClass: 'pill-clear', severity: 1 },
+        'partly covered with ice or snow': { key: 'partly', label: 'Partly covered', colorVar: '--road-caution', pillClass: 'pill-caution', severity: 2 },
+        'mostly covered with ice or snow': { key: 'mostly', label: 'Mostly covered', colorVar: '--road-mostly', pillClass: 'pill-mostly', severity: 3 },
+        'covered with ice or snow': { key: 'covered', label: 'Covered', colorVar: '--road-heavy', pillClass: 'pill-heavy', severity: 4 }
+      };
+      const NO_REPORT = { key: 'none', label: 'No report', colorVar: '--road-none', pillClass: 'pill-none', severity: 0 };
       function classifyCondition(rawText) {
-        if (!rawText) {
-          return { key: 'none', label: 'No Report', colorVar: '--road-none', pillClass: 'pill-none', severity: 0 };
-        }
-        const s = String(rawText).toLowerCase().trim();
-        if (s.includes('impassable') || s.includes('closed') || s.includes('mostly') ||
-            (s.includes('covered') && !s.includes('partly') && !s.includes('patchy')) ||
-            s.includes('snow packed') || s.includes('ice covered') || s.includes('heavy')) {
-          return { key: 'heavy', label: 'Heavy Snow / Covered', colorVar: '--road-heavy', pillClass: 'pill-heavy', severity: 3 };
-        }
-        if (s.includes('partly') || s.includes('patchy') || s.includes('isolated') ||
-            s.includes('slippery') || s.includes('slush') || s.includes('drifting') || s.includes('snow') || s.includes('ice')) {
-          return { key: 'caution', label: 'Partly Covered (Caution)', colorVar: '--road-caution', pillClass: 'pill-caution', severity: 2 };
-        }
-        if (s.includes('clear') || s.includes('wet') || s.includes('normal') || s.includes('dry') || s.includes('seasonal')) {
-          return { key: 'clear', label: 'Clear / Wet', colorVar: '--road-clear', pillClass: 'pill-clear', severity: 1 };
-        }
-        return { key: 'none', label: 'No Report', colorVar: '--road-none', pillClass: 'pill-none', severity: 0 };
+        return IDOT_LEVELS[String(rawText || '').trim().toLowerCase()] || NO_REPORT;
       }
 
       function getCssColor(varName) {
@@ -1716,23 +1721,6 @@
           cook: 'Cook County'
         };
         return pretty[key] || (raw ? String(raw) : 'Northern Illinois');
-      }
-
-      function featureInsideRegion(geometry) {
-        if (!geometry || !geometry.coordinates) return false;
-        const samplePoints = [];
-        if (geometry.type === 'LineString') {
-          samplePoints.push(geometry.coordinates[0], geometry.coordinates[Math.floor(geometry.coordinates.length / 2)]);
-        } else if (geometry.type === 'MultiLineString') {
-          geometry.coordinates.forEach(line => {
-            if (line.length) samplePoints.push(line[0], line[Math.floor(line.length / 2)]);
-          });
-        }
-        return samplePoints.some(pt =>
-          pt && pt.length >= 2 &&
-          pt[1] >= REGION_BOUNDS.minLat && pt[1] <= REGION_BOUNDS.maxLat &&
-          pt[0] >= REGION_BOUNDS.minLng && pt[0] <= REGION_BOUNDS.maxLng
-        );
       }
 
       function extractLatLngLines(geometry) {
@@ -1769,113 +1757,90 @@
         }
       }
 
-      // LIVE 1: IDOT Winter Road Conditions — pulls all statewide segments,
-      // filters cleanly in JS for all 6 counties (fixing uppercase SQL misses)
+      // LIVE 1: IDOT winter road conditions: the layer IDOT's own winter map uses.
+      // Every maintenance area is always listed (Clear when there's no snow). IDOT publishes no per-area update time.
+      // Districts 1-3 cover all six counties; filtering by county here copes with any spelling (DE KALB vs DEKALB).
+      const IDOT_URL = 'https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/Wrc_Maintenance_Section_Road_Condition/FeatureServer/0/query' +
+        '?where=' + encodeURIComponent("DIST IN ('1','2','3')") + '&outFields=WrcMntSectionName,COUNTY_NAM,Condition&outSR=4326&f=geojson';
+      let idotCheckedAt = 0;
+
       async function fetchIdotHighways() {
-        setMainStatus('loading', 'Checking live IDOT highways…');
+        if (!idotCheckedAt) setMainStatus('loading', 'Checking IDOT road reports…');
         feedStatus.idot.state = 'loading';
         feedStatus.idot.badge = 'Checking…';
 
         try {
-          let serviceBase = null;
-          try {
-            const itemMeta = await fetchJsonWithTimeout(
-              'https://www.arcgis.com/sharing/rest/content/items/4120fe1943d9414bba20756391aa13d9?f=json',
-              null,
-              12000
-            );
-            if (itemMeta && itemMeta.url) {
-              serviceBase = itemMeta.url.replace(/\/$/, '');
-            }
-          } catch (metaErr) {
-            // Try ArcGIS Online item search fallback for Getting Around Illinois Winter Road Conditions
-            const searchRes = await fetchJsonWithTimeout(
-              'https://www.arcgis.com/sharing/rest/search?q=id:4120fe1943d9414bba20756391aa13d9&f=json',
-              null,
-              10000
-            );
-            if (searchRes && searchRes.results && searchRes.results[0] && searchRes.results[0].url) {
-              serviceBase = searchRes.results[0].url.replace(/\/$/, '');
-            }
-          }
-
-          if (!serviceBase) throw new Error('Could not locate IDOT map service URL');
-
-          const queryLayer = /\/\d+$/.test(serviceBase) ? serviceBase : (serviceBase + '/0');
-          const queryUrl = queryLayer + '/query?where=1%3D1&outFields=*&outSR=4326&f=geojson&resultRecordCount=2000';
-          const geoData = await fetchJsonWithTimeout(queryUrl, null, 18000);
-
-          const rawFeatures = Array.isArray(geoData.features) ? geoData.features : [];
+          const geoData = await fetchJsonWithTimeout(IDOT_URL, null, 18000);
+          if (geoData.error) throw new Error(geoData.error.message || 'IDOT error');
           const filtered = [];
 
-          rawFeatures.forEach((feat, idx) => {
+          (geoData.features || []).forEach((feat, idx) => {
             const p = feat.properties || {};
-            const countyRaw = p.COUNTY_NAM || p.County || p.COUNTY || p.CountyName || '';
-            const countyNorm = normalizeCountyName(countyRaw);
-            const inTargetCounty = TARGET_COUNTIES.includes(countyNorm);
-            const inRegionBox = featureInsideRegion(feat.geometry);
-
-            if (!inTargetCounty && !inRegionBox) return;
-
+            if (!TARGET_COUNTIES.includes(normalizeCountyName(p.COUNTY_NAM))) return;
             const lines = extractLatLngLines(feat.geometry);
             if (!lines.length) return;
-
-            const rawCond = p.Condition || p.CONDITION || p.RoadCondition || p.STATUS || '';
-            const cls = classifyCondition(rawCond);
-            const roadName = p.WrcMntSectionName || p.ROAD_NAME || p.Route || p.ROUTE || p.Name || ('State Highway #' + (idx + 1));
-            const updatedRaw = p.EditDate || p.LastUpdated || p.UPDATED || p.DateUpdated || null;
-
             filtered.push({
               id: 'idot_' + idx,
-              name: String(roadName).trim(),
-              county: formatCountyLabel(countyRaw),
-              rawCondition: rawCond ? String(rawCond).trim() : 'Not reported',
-              classification: cls,
-              updatedAt: parseArcgisDate(updatedRaw),
+              name: areaName(p.WrcMntSectionName),
+              county: formatCountyLabel(p.COUNTY_NAM),
+              classification: classifyCondition(p.Condition),
               lines,
               bounds: computeBoundsFromLines(lines),
               layer: null
             });
           });
+          if (!filtered.length) throw new Error('IDOT sent no areas for these counties');
 
           idotHighways = filtered;
+          idotCheckedAt = Date.now();
           renderIdotHighways();
 
-          const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-          if (filtered.length > 0) {
-            const cautionOrHeavy = filtered.filter(h => h.classification.severity >= 2).length;
-            const summaryMsg = cautionOrHeavy > 0
-              ? `${filtered.length} highways live · ${cautionOrHeavy} snowy`
-              : `${filtered.length} highways live · Clear`;
-            setMainStatus('live', summaryMsg, nowStr);
-            feedStatus.idot.state = 'live';
-            feedStatus.idot.badge = `Live (${filtered.length})`;
-            feedStatus.idot.detail = `Loaded ${filtered.length} live highway sections across Boone, McHenry, DeKalb, Kane, DuPage, and Cook counties (checked ${nowStr}).`;
-          } else {
-            setMainStatus('live', 'IDOT live · No active winter reports', nowStr);
-            feedStatus.idot.state = 'live';
-            feedStatus.idot.badge = 'Live (0 active)';
-            feedStatus.idot.detail = `Connected to IDOT at ${nowStr}. No active winter highway reports are posted in the 6 counties right now.`;
-          }
+          const checked = 'Checked ' + clockTime(idotCheckedAt);
+          const snowy = filtered.filter(h => h.classification.severity >= 2).length;
+          setMainStatus('live', snowy ? `Snowy roads in ${snowy} area${snowy === 1 ? '' : 's'}` : 'All clear · No winter reports', checked);
+          feedStatus.idot.state = 'live';
+          feedStatus.idot.badge = 'Live';
+          feedStatus.idot.detail = `${checked}. IDOT rates ${filtered.length} maintenance areas in the six counties. IDOT doesn't publish when each rating last changed, so PlowWatch shows when it last checked.`;
         } catch (err) {
-          idotHighways = [];
-          idotLayerGroup.clearLayers();
-          setMainStatus('error', 'Live IDOT feed blocked or offline');
           feedStatus.idot.state = 'error';
           feedStatus.idot.badge = 'Unavailable';
-          feedStatus.idot.detail = `Could not reach IDOT (${err.message || 'network blocked'}). If you are viewing inside a chat preview, open the downloaded index.html directly in your browser.`;
+          feedStatus.idot.detail = `Couldn't reach IDOT (${err.message || 'network error'}). PlowWatch will try again in 2 minutes.`;
+          if (idotCheckedAt) {
+            const mins = Math.round((Date.now() - idotCheckedAt) / 60000);
+            setMainStatus('error', mins >= 15 ? `Couldn't reach IDOT · last report is ${mins} min old` : "Couldn't reach IDOT · retrying", 'Checked ' + clockTime(idotCheckedAt));
+          } else {
+            idotHighways = [];
+            idotLayerGroup.clearLayers();
+            setMainStatus('error', "Couldn't reach IDOT · retrying in 2 min");
+          }
         }
         renderDataInfoModal();
       }
 
-      function parseArcgisDate(val) {
-        if (!val) return null;
-        if (typeof val === 'number') {
-          const d = new Date(val);
-          return isNaN(d.getTime()) ? null : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        }
-        const d = new Date(val);
-        return isNaN(d.getTime()) ? String(val) : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      function clockTime(ms) {
+        return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+
+      // "129 - ST. CHARLES (KANE)" -> "St. Charles area"
+      function areaName(raw) {
+        const town = String(raw || '').replace(/^\s*\d+\s*-\s*/, '').replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase()
+          .replace(/\b[a-z]/g, c => c.toUpperCase());
+        return town ? town + ' area' : 'IDOT area';
+      }
+
+      // Name the highway someone tapped, from the Census roads built into the page ("N State Rte 31" -> "IL-31").
+      function roadNameAt(latlng) {
+        if (!PW) return null;
+        const cosLat = Math.cos(latlng.lat * Math.PI / 180);
+        let best = null, bestD = 0.004 * 0.004;
+        PW.roads.forEach(r => r.lines.forEach(line => {
+          for (let i = 0; i < line.length - 1; i++) {
+            const d = pointToSegmentDistSq(latlng.lat, latlng.lng, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1], cosLat);
+            if (d < bestD) { bestD = d; best = r.name; }
+          }
+        }));
+        return best && best.replace(/^[NSEW] /, '').replace(/^I- ?/, 'I-').replace(/^(State Rte|State Hwy) /, 'IL-')
+          .replace(/^US (Hwy|Rte) /, 'US-').replace(/ (Con|W|E|N|S)$/, '');
       }
 
       function renderIdotHighways() {
@@ -1896,20 +1861,15 @@
             lineJoin: 'round'
           });
 
-          poly.bindTooltip(
-            `<strong>${escapeHtml(hw.name)}</strong><br/>${escapeHtml(hw.classification.label)} · ${escapeHtml(hw.county)}`,
-            { sticky: true, direction: 'top', className: 'road-tooltip' }
-          );
+          poly.bindTooltip(escapeHtml(hw.classification.label), { sticky: true, direction: 'top', className: 'road-tooltip' });
 
           poly.on('click', (ev) => {
             L.DomEvent.stopPropagation(ev);
             highlightHighway(hw, poly);
             openRoadDetail({
-              name: hw.name,
+              name: roadNameAt(ev.latlng) || hw.name,
               county: hw.county,
-              classification: hw.classification,
-              officialQuote: `Official IDOT report: "${hw.rawCondition}"`,
-              meta: hw.updatedAt ? `IDOT updated: ${hw.updatedAt}` : 'Source: Illinois Department of Transportation (IDOT)'
+              classification: hw.classification
             });
           });
 
@@ -2285,13 +2245,7 @@
               if (hw && hw.bounds) {
                 map.fitBounds(hw.bounds, { padding: [70, 70], maxZoom: 13 });
                 if (hw.layer) highlightHighway(hw, hw.layer);
-                openRoadDetail({
-                  name: hw.name,
-                  county: hw.county,
-                  classification: hw.classification,
-                  officialQuote: `Official IDOT report: "${hw.rawCondition}"`,
-                  meta: hw.updatedAt ? `IDOT updated: ${hw.updatedAt}` : 'Source: IDOT'
-                });
+                openRoadDetail({ name: hw.name, county: hw.county, classification: hw.classification });
               }
               searchDropdown.classList.add('hidden');
             });
@@ -2467,7 +2421,7 @@
           const midLng = (p1[1] + p2[1]) * 0.5;
 
           let matchedSeverity = 0;
-          let matchedKey = 'none';
+          let matched = false;
 
           for (let h = 0; h < nearbyHighways.length; h++) {
             const hw = nearbyHighways[h];
@@ -2475,16 +2429,14 @@
 
             if (isPointNearLines(midLat, midLng, hw.lines, thresholdDegSq)) {
               const sev = hw.classification.severity;
-              if (sev > matchedSeverity) {
-                matchedSeverity = sev;
-                matchedKey = hw.classification.key;
-              }
+              matched = matched || sev > 0;
+              if (sev > matchedSeverity) matchedSeverity = sev;
             }
           }
 
-          if (matchedKey === 'heavy') heavyMiles += segMi;
-          else if (matchedKey === 'caution') cautionMiles += segMi;
-          else if (matchedKey === 'clear') clearMiles += segMi;
+          if (matchedSeverity >= 3) heavyMiles += segMi;
+          else if (matchedSeverity === 2) cautionMiles += segMi;
+          else if (matched) clearMiles += segMi;
           else noReportMiles += segMi;
         }
 
@@ -2656,8 +2608,12 @@
         pill.className = 'status-pill ' + info.classification.pillClass;
         pill.textContent = info.classification.label;
 
-        document.getElementById('detailOfficialBox').textContent = info.officialQuote;
-        document.getElementById('detailMeta').textContent = info.meta;
+        const quote = document.getElementById('detailOfficialBox');
+        const meta = document.getElementById('detailMeta');
+        quote.textContent = info.officialQuote || '';
+        meta.textContent = info.meta || '';
+        quote.classList.toggle('hidden', !info.officialQuote);
+        meta.classList.toggle('hidden', !info.meta);
         document.getElementById('roadDetailCard').classList.remove('hidden');
       }
 
@@ -2776,7 +2732,14 @@
       });
 
       // Refresh All Live Feeds
+      const REFRESH_MS = 2 * 60 * 1000;
+      let lastRefresh = 0;
+      let refreshing = false;
+
       async function refreshAll() {
+        if (refreshing) return;
+        refreshing = true;
+        lastRefresh = Date.now();
         const icon = document.getElementById('refreshIcon');
         icon.classList.add('spinning');
         await Promise.allSettled([
@@ -2785,12 +2748,16 @@
           fetchChicagoPlowTracker()
         ]);
         icon.classList.remove('spinning');
+        refreshing = false;
         if (activeRoutes.length) {
           activeRoutes = activeRoutes.map(rt => ({ ...rt, ...analyzeRouteAgainstIdot(rt.coords) }));
           renderRouteCards();
         }
       }
       document.getElementById('btnRefresh').addEventListener('click', refreshAll);
+      const refreshIfDue = () => { if (!document.hidden && Date.now() - lastRefresh >= REFRESH_MS) refreshAll(); };
+      setInterval(refreshIfDue, 15000);
+      document.addEventListener('visibilitychange', refreshIfDue);
 
       // Escape key closes open modal or road card
       document.addEventListener('keydown', (e) => {
