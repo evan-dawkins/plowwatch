@@ -1,0 +1,30 @@
+# Downloads real highway lines, county and town outlines, and the Lake Michigan shoreline (US Census),
+# and saves them as data/map.json. Runs when the builder changes, or by hand: Actions tab -> "Build base map" -> Run workflow.
+name: Build base map
+on:
+  workflow_dispatch:
+  push:
+    paths: ["tools/build_map.py", ".github/workflows/map.yml"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyshp shapely
+      - name: Build data/map.json
+        run: |
+          mkdir -p data
+          python tools/build_map.py 2> err.txt || { echo "::error::$(tail -c 1500 err.txt | tr '\n' ' ')"; exit 1; }
+      - name: Save it if it changed
+        run: |
+          git add data/map.json
+          if git diff --cached --quiet; then echo "Map unchanged."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build base map"
+          git pull --rebase -q && git push
