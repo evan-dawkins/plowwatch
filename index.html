@@ -568,6 +568,8 @@
     .search-item-meta { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 
     /* ---------- Road colors: one compact key ---------- */
+    .route-worst { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--text-primary); text-align: left; }
+    .route-note { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
     .drive-form .only-results, .drive-summary { display: none; }
     .drive-form.has-results .only-results { display: inline-flex; align-items: center; }
     .drive-form.has-results .drive-summary { display: block; margin: 0; font-size: 15px; font-weight: 700; }
@@ -917,6 +919,10 @@
       body:not(.sheet-open) .sheet-more,
       body:not(.sheet-open) .card-footer { display: none; }
       body:not(.sheet-open) .peek-legend { display: flex; }
+      /* Peek with a drive: just the verdict, so the route stays visible above the sheet */
+      body.has-drive:not(.sheet-open) .status-block,
+      body.has-drive:not(.sheet-open) .route-card:not(.selected),
+      body.has-drive:not(.sheet-open) .route-note { display: none; }
       .live-strip-text { font-size: 17px; }
       #btnCollapse svg { transform: rotate(90deg); }
       body.sheet-open #btnCollapse svg { transform: rotate(-90deg); }
@@ -1144,6 +1150,8 @@
         <strong>Falling snow or rain</strong> on the map means the nearest National Weather Service airport station (O’Hare, DuPage, Aurora or Rockford) is reporting it right now. The button next to the map switch turns it off.
         <br /><br />
         <strong>Use this as a guide.</strong> Check IDOT, the Illinois Tollway and your village for official notices.
+        <br /><br />
+        PlowWatch is an independent site. It isn't run by IDOT (the Illinois Department of Transportation) or the State of Illinois.
       </p>
     </div>
   </div>
@@ -1296,6 +1304,8 @@
       map.createPane('localStreetsPane');
       map.getPane('localStreetsPane').style.zIndex = 405;
 
+      map.createPane('routeUnderPane');
+      map.getPane('routeUnderPane').style.zIndex = 410;
       map.createPane('routesPane');
       map.getPane('routesPane').style.zIndex = 425;
 
@@ -1558,7 +1568,7 @@
         } catch (err) {
           feedStatus.idot.state = 'error';
           feedStatus.idot.badge = 'Unavailable';
-          feedStatus.idot.detail = `Couldn't reach IDOT (${err.message || 'network error'}). PlowWatch will try again in 2 minutes.`;
+          feedStatus.idot.detail = 'Couldn\u2019t reach IDOT. PlowWatch will try again in 2 minutes.';
           if (idotCheckedAt) {
             const mins = Math.round((Date.now() - idotCheckedAt) / 60000);
             setMainStatus('error', idotSummary, mins >= 15 ? `Couldn't reach IDOT · this report is ${mins} min old` : `Couldn't reach IDOT · showing ${clockTime(idotCheckedAt)} report`);
@@ -1597,10 +1607,10 @@
       }
 
       // Name the highway someone tapped, from the Census roads built into the page ("N State Rte 31" -> "IL-31").
-      function roadNameAt(latlng) {
+      function roadNameAt(latlng, reachDeg) {
         if (!PW) return null;
         const cosLat = Math.cos(latlng.lat * Math.PI / 180);
-        const reach = 18 * 360 / (256 * Math.pow(2, map.getZoom())) * cosLat;   // about 18 px on screen at any zoom
+        const reach = reachDeg || 18 * 360 / (256 * Math.pow(2, map.getZoom())) * cosLat;   // default: about 18 px on screen at any zoom
         let best = null, bestD = reach * reach;
         PW.roads.forEach(r => r.lines.forEach(line => {
           for (let i = 0; i < line.length - 1; i++) {
@@ -1678,6 +1688,7 @@
       }
 
       // LIVE 2: National Weather Service alerts for the six counties
+      let alertsCheckedAt = 0, lastAlertSummary = '';
       async function fetchNwsAlerts() {
         const banner = document.getElementById('nwsBanner');
         const summaryEl = document.getElementById('nwsSummaryText');
@@ -1696,9 +1707,10 @@
             .filter(f => COUNTY_RE.test((f.properties && f.properties.areaDesc) || ''));
 
           const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+          alertsCheckedAt = Date.now();
           if (alerts.length > 0) {
             const firstEvent = (alerts[0].properties && alerts[0].properties.event) || 'Weather alert';
-            summaryEl.textContent = alerts.length === 1 ? firstEvent : `${firstEvent} + ${alerts.length - 1} more`;
+            summaryEl.textContent = lastAlertSummary = alerts.length === 1 ? firstEvent : `${firstEvent} + ${alerts.length - 1} more`;
 
             listEl.innerHTML = alerts.map(a => {
               const p = a.properties || {};
@@ -1721,10 +1733,17 @@
             feedStatus.nws.detail = `Checked ${nowStr}. No weather alerts for the six counties.`;
           }
         } catch (err) {
-          banner.classList.add('hidden');
+          // Never let a failed check look like "no alerts": keep the last ones with their time, or say we couldn't check.
+          if (alertsCheckedAt && !banner.classList.contains('hidden')) {
+            summaryEl.textContent = `${lastAlertSummary} (as of ${clockTime(alertsCheckedAt)})`;
+          } else if (!alertsCheckedAt) {
+            summaryEl.textContent = 'Couldn\u2019t check weather alerts';
+            listEl.innerHTML = '<div class="alert-entry">PlowWatch will try again in 2 minutes. You can also check weather.gov.</div>';
+            banner.classList.remove('hidden');
+          }
           feedStatus.nws.state = 'error';
           feedStatus.nws.badge = 'Unavailable';
-          feedStatus.nws.detail = `Couldn't reach the National Weather Service (${err.message || 'network error'}). PlowWatch will try again in 2 minutes.`;
+          feedStatus.nws.detail = 'Couldn\u2019t reach the National Weather Service. PlowWatch will try again in 2 minutes.';
         }
         renderDataInfoModal();
       }
@@ -1877,7 +1896,7 @@
           status.textContent = plowsCheckedAt ? `Couldn't reach Chicago plows · showing ${clockTime(plowsCheckedAt)}` : "Couldn't reach Chicago plows · retrying";
           feedStatus.chicagoPlow.state = 'error';
           feedStatus.chicagoPlow.badge = 'Unavailable';
-          feedStatus.chicagoPlow.detail = `Couldn't reach the city's plow feed (${err.message || 'network error'}). PlowWatch will try again in 30 seconds.`;
+          feedStatus.chicagoPlow.detail = 'Couldn\u2019t reach the city\u2019s plow feed. PlowWatch will try again in 30 seconds.';
         } finally {
           plowFetching = false;
           renderDataInfoModal();
@@ -2149,8 +2168,9 @@
           searchDropdown.querySelectorAll('[data-hw-idx]').forEach(btn => {
             btn.addEventListener('click', () => {
               const hw = hwMatches[Number(btn.dataset.hwIdx)];
-              if (hw && hw.bounds) map.fitBounds(hw.bounds, { ...mapPadding(), maxZoom: 12 });
               searchDropdown.classList.add('hidden');
+              if (isPhone()) document.body.classList.remove('sheet-open');
+              if (hw && hw.bounds) requestAnimationFrame(() => map.fitBounds(hw.bounds, { ...mapPadding(), maxZoom: 12 }));
             });
           });
           searchDropdown.querySelectorAll('[data-place-idx]').forEach(btn => {
@@ -2176,8 +2196,9 @@
           fillOpacity: 1
         }).bindTooltip(escapeHtml(shortName), { permanent: false, className: 'road-tooltip' }).addTo(searchPinLayer);
 
-        map.flyTo([lat, lon], 14, { duration: 0.7 });
         searchDropdown.classList.add('hidden');
+        if (isPhone()) document.body.classList.remove('sheet-open');
+        requestAnimationFrame(() => map.fitBounds(L.latLng(lat, lon).toBounds(1200), { ...mapPadding(), maxZoom: 14 }));
       }
 
       document.addEventListener('click', (e) => {
@@ -2205,6 +2226,7 @@
       });
       document.getElementById('btnEditDrive').addEventListener('click', () => {
         driveForm.classList.remove('has-results');
+        document.body.classList.remove('has-drive');
         document.getElementById('driveFrom').focus();
       });
 
@@ -2212,6 +2234,7 @@
       document.getElementById('btnClearDrive').addEventListener('click', () => {
         setDriveOpen(false);
         driveForm.classList.remove('has-results');
+        document.body.classList.remove('has-drive');
         document.getElementById('driveFrom').value = '';
         document.getElementById('driveTo').value = '';
         routeLayerGroup.clearLayers();
@@ -2226,6 +2249,11 @@
         const toText = document.getElementById('driveTo').value.trim();
         if (!fromText || !toText) return;
 
+        // Without road reports the answer would look like "no reports" instead of "unknown", so don't guess.
+        if (!idotHighways.length) {
+          showDriveMessage('Road reports haven\u2019t loaded yet, so PlowWatch can\u2019t check this drive. Try again in a minute.', true);
+          return;
+        }
         const btnRun = document.getElementById('btnRunDrive');
         btnRun.disabled = true;
         btnRun.textContent = 'Checking…';
@@ -2239,15 +2267,15 @@
             geocodeAddress(toText)
           ]);
 
-          if (!startPt) throw new Error(`Couldn\u2019t find \u201c${fromText}\u201d. Try adding the town, like \u201c${fromText}, Huntley\u201d.`);
-          if (!endPt) throw new Error(`Couldn\u2019t find \u201c${toText}\u201d. Try adding the town, like \u201c${toText}, Elgin\u201d.`);
+          if (!startPt) throw userError(`PlowWatch couldn\u2019t find \u201c${fromText}\u201d. Check the spelling or add the town.`);
+          if (!endPt) throw userError(`PlowWatch couldn\u2019t find \u201c${toText}\u201d. Check the spelling or add the town.`);
 
           // Fetch Fastest + up to 2 alternate real driving routes from OSRM
           const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startPt.lon},${startPt.lat};${endPt.lon},${endPt.lat}?alternatives=true&overview=full&geometries=geojson`;
           const routeData = await fetchJsonWithTimeout(osrmUrl, null, 14000);
 
           if (!routeData || !Array.isArray(routeData.routes) || routeData.routes.length === 0) {
-            throw new Error('No driving route between those two places.');
+            throw userError('PlowWatch couldn\u2019t find a driving route between these places. Check both addresses.');
           }
 
           const rawRoutes = routeData.routes.slice(0, 3);
@@ -2268,20 +2296,25 @@
           // Start on the fastest route unless another one really has less snow (unreported miles never count as clear)
           selectedRouteIdx = Math.max(0, activeRoutes.findIndex((rt, i) => i > 0 && hasLessSnow(rt, activeRoutes[0])));
 
-          driveStatusMsg.classList.add('hidden');
+          // Say which places were really used, so a partial match isn't hidden
+          const notes = [startPt, endPt].filter(pt => pt.approx).map(pt => `House number not found, so the drive uses ${pt.label}.`);
+          if (feedStatus.idot.state === 'error') notes.push(`Road reports are from ${clockTime(idotCheckedAt)}. PlowWatch couldn\u2019t get newer ones.`);
+          if (notes.length) showDriveMessage(notes.join(' '), false); else driveStatusMsg.classList.add('hidden');
+          document.getElementById('driveSummary').textContent = `${startPt.short} to ${endPt.short}`;
+          driveForm.classList.add('has-results');
+          document.body.classList.add('has-drive');
+          if (isPhone()) document.body.classList.remove('sheet-open');   // short peek: verdict on top, route visible above
           drawRoutesOnMap();
           renderRouteCards();
-          document.getElementById('driveSummary').textContent = fromText + ' to ' + toText;
-          driveForm.classList.add('has-results');
-          if (window.matchMedia('(max-width: 760px)').matches) document.body.classList.add('sheet-open');
-          driveForm.scrollIntoView({ block: 'start', behavior: 'smooth' });
         } catch (err) {
-          showDriveMessage(err.message || 'Couldn\u2019t check the drive right now. Try again in a moment.', true);
+          showDriveMessage(err.userMessage || 'PlowWatch couldn\u2019t reach the map service. Check your connection and try again.', true);
         } finally {
           btnRun.disabled = false;
           btnRun.textContent = 'Check roads';
         }
       });
+
+      function userError(msg) { const e = new Error(msg); e.userMessage = msg; return e; }
 
       function showDriveMessage(text, isError) {
         driveStatusMsg.textContent = text;
@@ -2294,13 +2327,16 @@
         // Rural grid numbers like 7N125 are often missing from OpenStreetMap, so fall back to the street (the route then starts on that street)
         const noNumber = base.replace(/^\s*\d+[NSEW]?\d*\s+/i, '');
         for (const q of noNumber === base ? [base] : [base, noNumber]) {
+          const approx = q !== base;
           const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&viewbox=${REGION_BOUNDS.minLng},${REGION_BOUNDS.maxLat},${REGION_BOUNDS.maxLng},${REGION_BOUNDS.minLat}&q=${encodeURIComponent(q)}`;
           const res = await fetchJsonWithTimeout(url, { headers: { 'Accept': 'application/json' } }, 10000);
           if (Array.isArray(res) && res.length) {
             return {
               lat: parseFloat(res[0].lat),
               lon: parseFloat(res[0].lon),
-              label: (res[0].display_name || query).split(',').slice(0, 2).join(', ')
+              label: (res[0].display_name || query).split(',').slice(0, 2).map(x => x.trim()).join(', '),
+              short: (res[0].display_name || query).split(',')[0].trim(),
+              approx
             };
           }
         }
@@ -2315,6 +2351,7 @@
         let mostlyMiles = 0;
         let coveredMiles = 0;
         let noReportMiles = 0;
+        const worstRoads = {};   // road name -> miles at the worst condition seen on this route
 
         // Pre-filter highways whose bounding box overlaps the route
         const routeBounds = L.latLngBounds(routeCoords).pad(0.02);
@@ -2346,6 +2383,10 @@
             }
           }
 
+          if (matchedSeverity >= 2) {
+            const nm = roadNameAt({ lat: midLat, lng: midLng }, 0.0007);
+            if (nm) { const k = matchedSeverity + '|' + nm; worstRoads[k] = (worstRoads[k] || 0) + segMi; }
+          }
           if (matchedSeverity === 4) coveredMiles += segMi;
           else if (matchedSeverity === 3) mostlyMiles += segMi;
           else if (matchedSeverity === 2) cautionMiles += segMi;
@@ -2362,7 +2403,11 @@
         else if (cautionMiles >= 0.3) { badgeText = 'Partly covered stretches'; pillClass = 'pill-caution'; }
         else if (clearMiles >= 0.5) { badgeText = noReportMiles > clearMiles ? 'Clear where reported' : 'Clear'; pillClass = 'pill-clear'; }
 
+        const worstSev = coveredMiles >= 0.3 ? 4 : mostlyMiles >= 0.3 ? 3 : cautionMiles >= 0.3 ? 2 : 0;
+        const worst = Object.entries(worstRoads).filter(([k]) => +k[0] === worstSev).sort((a, b) => b[1] - a[1])[0];
+        const worstWord = ['', '', 'Partly covered', 'Mostly covered', 'Covered'][worstSev];
         return {
+          worstLine: worst ? `${worstWord} on ${worst[0].slice(2)} (${r(worst[1])} mi)` : '',
           clearMiles: r(clearMiles),
           cautionMiles: r(cautionMiles),
           mostlyMiles: r(mostlyMiles),
@@ -2438,18 +2483,19 @@
         });
 
         // Selected route on top, with a casing in the card color so it reads on light and dark maps
+        // Drawn under the highway colors as a wide halo, so each stretch still shows its condition
         const active = activeRoutes[selectedRouteIdx];
         L.polyline(active.coords, {
-          pane: 'routesPane',
+          pane: 'routeUnderPane',
           color: getCssColor('--bg-card'),
-          weight: 9,
-          opacity: 0.9
+          weight: 16,
+          opacity: 0.95
         }).addTo(routeLayerGroup);
 
         L.polyline(active.coords, {
-          pane: 'routesPane',
+          pane: 'routeUnderPane',
           color: getCssColor('--route-primary'),
-          weight: 5.5,
+          weight: 12,
           opacity: 1
         }).addTo(routeLayerGroup);
 
@@ -2466,9 +2512,8 @@
 
         const allPts = [];
         activeRoutes.forEach(rt => rt.coords.forEach(c => allPts.push(c)));
-        if (allPts.length) {
-          map.fitBounds(L.latLngBounds(allPts), mapPadding());
-        }
+        // wait a frame so the sheet has its new height before fitting around it
+        if (allPts.length) requestAnimationFrame(() => map.fitBounds(L.latLngBounds(allPts), mapPadding()));
       }
 
       function renderRouteCards() {
@@ -2495,10 +2540,11 @@
                 <span class="status-pill ${rt.pillClass}">${escapeHtml(rt.badgeText)}</span>
                 <span>${rt.miles} mi</span>
               </div>
+              ${rt.worstLine ? `<p class="route-worst">${escapeHtml(rt.worstLine)}</p>` : ''}
               <p class="route-detail-line">${escapeHtml(parts.join(' · ') || 'No highway reports along this drive')}</p>
             </button>
           `;
-        }).join('');
+        }).join('') + '<p class="route-note">Times are for normal traffic. Allow extra time for snow.</p>';
 
         routeResultsEl.querySelectorAll('[data-route-idx]').forEach(btn => {
           btn.addEventListener('click', () => {
