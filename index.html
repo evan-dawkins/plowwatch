@@ -2316,15 +2316,21 @@
       }
 
       async function geocodeAddress(query) {
-        const cleaned = /illinois|\bil\b/i.test(query) ? query : (query + ', Illinois');
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&viewbox=${REGION_BOUNDS.minLng},${REGION_BOUNDS.maxLat},${REGION_BOUNDS.maxLng},${REGION_BOUNDS.minLat}&q=${encodeURIComponent(cleaned)}`;
-        const res = await fetchJsonWithTimeout(url, { headers: { 'Accept': 'application/json' } }, 10000);
-        if (!Array.isArray(res) || !res.length) return null;
-        return {
-          lat: parseFloat(res[0].lat),
-          lon: parseFloat(res[0].lon),
-          label: (res[0].display_name || query).split(',').slice(0, 2).join(', ')
-        };
+        const base = /illinois|\bil\b/i.test(query) ? query : (query + ', Illinois');
+        // Rural grid numbers like 7N125 are often missing from OpenStreetMap, so fall back to the street (the route then starts on that street)
+        const noNumber = base.replace(/^\s*\d+[NSEW]?\d*\s+/i, '');
+        for (const q of noNumber === base ? [base] : [base, noNumber]) {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&viewbox=${REGION_BOUNDS.minLng},${REGION_BOUNDS.maxLat},${REGION_BOUNDS.maxLng},${REGION_BOUNDS.minLat}&q=${encodeURIComponent(q)}`;
+          const res = await fetchJsonWithTimeout(url, { headers: { 'Accept': 'application/json' } }, 10000);
+          if (Array.isArray(res) && res.length) {
+            return {
+              lat: parseFloat(res[0].lat),
+              lon: parseFloat(res[0].lon),
+              label: (res[0].display_name || query).split(',').slice(0, 2).join(', ')
+            };
+          }
+        }
+        return null;
       }
 
       // Spatial mileage check: compares each sub-segment of the driving route
