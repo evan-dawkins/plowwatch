@@ -209,6 +209,19 @@
       text-shadow: 0 0 2px var(--map-land), 0 0 2px var(--map-land), 0 0 3px var(--map-land), 0 0 5px var(--map-land);
       pointer-events: none;
     }
+    .route-label {
+      transform: translate(-50%, -50%);
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      line-height: 1.4;
+    }
     .town-label.major { font-size: 13.5px; font-weight: 700; }
 
     /* County label tooltips */
@@ -585,6 +598,7 @@
 
     /* ---------- Road colors: one compact key ---------- */
     .route-worst { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--text-primary); text-align: left; }
+    .drive-form.has-results #routeResults { order: 1; } .drive-form.has-results #driveStatusMsg { order: 2; }
     .route-note { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
     .drive-form .only-results, .drive-summary { display: none; }
     .drive-form.has-results .only-results { display: inline-flex; align-items: center; min-width: 44px; justify-content: center; }
@@ -599,6 +613,8 @@
     .legend-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
     .legend-item { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text-primary); }
     .legend-swatch { width: 18px; height: 4px; border-radius: 2px; flex-shrink: 0; }
+    .sw-mostly { height: 5px; } .sw-heavy { height: 7px; border-radius: 3px; }
+    .legend-plow { width: 12px; height: 12px; border-radius: 50%; background: var(--plow-bg); box-shadow: 0 0 0 2px var(--plow-fg); flex-shrink: 0; margin: 0 3px; }
     .legend-swatch.dashed { height: 0; border-top: 3px dashed var(--road-none); }
 
     /* ---------- Counties: tucked away ---------- */
@@ -657,7 +673,7 @@
       color: var(--text-muted);
     }
     .footer-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .footer-note a, .safety-box a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+    .footer-note a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
 
     .reopen-btn {
       position: fixed;
@@ -735,6 +751,7 @@
     .map-btn svg { width: 20px; height: 20px; }
     .map-btn.on { color: var(--accent); }
 
+    .alert-banner.neutral { background: var(--bg-card); border-color: var(--border-strong); color: var(--text-primary); }
     .alert-banner {
       pointer-events: auto;
       width: 380px;
@@ -872,8 +889,13 @@
       font-weight: 700;
       text-underline-offset: 3px;
     }
-    .safety-box { font-size: 14px; color: var(--text-secondary); line-height: 1.55; margin: 0; padding-right: 8px; }
-    .safety-box strong { color: var(--text-primary); }
+    .about-body h3 { margin: 22px 0 8px; font-size: 15px; font-weight: 700; color: var(--text-primary); }
+    .about-body h3:first-child { margin-top: 4px; }
+    .about-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+    .about-body a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+    .level-list { margin: 0 0 10px; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; line-height: 1.5; }
+    .level-list dt { display: flex; align-items: center; gap: 7px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+    .level-list dd { margin: 0; color: var(--text-secondary); }
 
     .map-fallback {
       position: fixed;
@@ -901,6 +923,7 @@
     }
     .plow-marker svg { display: block; width: 26px; height: 26px; }
 
+    .plows-stale .plow-marker { opacity: 0.4; }
     #weatherFx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 450; }
 
     /* Live plows: full truck icons up close, small dots when zoomed out so the city doesn't turn into one blob */
@@ -995,7 +1018,7 @@
 
   <main id="panelShell" class="panel-shell" aria-label="PlowWatch" tabindex="-1">
     <div class="main-card">
-      <button id="btnSheetHandle" class="sheet-handle" type="button" aria-label="Show more" aria-expanded="false"></button>
+      <button id="btnSheetHandle" class="sheet-handle" type="button" aria-label="Show more" aria-expanded="false" aria-hidden="true" tabindex="-1"></button>
 
       <header class="card-header">
         <div>
@@ -1026,7 +1049,6 @@
       </header>
 
       <div class="card-body">
-        <p id="srAnnounce" class="sr-only" aria-live="polite"></p>
         <section class="status-block" aria-label="Current conditions">
           <p class="live-meta"><span id="mainStatusDot" class="status-dot loading"></span><span id="mainStatusTime">Checking</span></p>
           <p id="mainStatusText" class="live-strip-text">Checking road reports…</p>
@@ -1092,6 +1114,7 @@
               <li class="legend-item"><span class="legend-swatch sw-mostly"></span>Mostly covered</li>
               <li class="legend-item"><span class="legend-swatch sw-heavy"></span>Covered</li>
               <li class="legend-item"><span class="legend-swatch dashed"></span>No report</li>
+              <li class="legend-item"><span class="legend-plow" aria-hidden="true"></span>Chicago city plow</li>
             </ul>
           </div>
 
@@ -1129,6 +1152,7 @@
         <button id="btnOpenDataInfo" class="text-link-btn" type="button">About the data</button>
       </footer>
     </div>
+    <p id="srAnnounce" class="sr-only" aria-live="polite"></p>
   </main>
 
   <div class="top-right-stack">
@@ -1180,28 +1204,30 @@
         </button>
       </div>
 
-      <div id="sourceList" class="source-list"></div>
+      <div class="about-body">
+        <h3>What the colors mean</h3>
+        <p>Highway colors come from winter road reports by the Illinois Department of Transportation (IDOT). IDOT rates each stretch of highway it plows as a whole, so a long stretch shares one color. IDOT describes its snow levels this way:</p>
+        <dl class="level-list">
+          <dt><span class="legend-swatch sw-caution"></span>Partly covered</dt><dd>Traffic lanes are mostly clear. A small ribbon of snow may still be on the road and shoulders.</dd>
+          <dt><span class="legend-swatch sw-mostly"></span>Mostly covered</dt><dd>The road is almost entirely covered. It has had some treatment, but large parts still have snow or ice.</dd>
+          <dt><span class="legend-swatch sw-heavy"></span>Covered</dt><dd>The road is completely covered. It may have had some treatment.</dd>
+          <dt><span class="legend-swatch sw-clear"></span>Clear</dt><dd>IDOT reports no snow or ice on that stretch.</dd>
+          <dt><span class="legend-swatch dashed"></span>No report</dt><dd>IDOT hasn’t rated that road.</dd>
+        </dl>
+        <p>IDOT’s own map is at <a href="https://www.gettingaroundillinois.com/" target="_blank" rel="noopener noreferrer">Getting Around Illinois</a>.</p>
 
-      <p class="safety-box">
-        <strong>Highway colors</strong> come from winter road reports by the Illinois Department of Transportation (IDOT). IDOT rates each stretch of highway it plows as a whole, so a long stretch shares one color. IDOT describes its three snow levels this way:
-        <br /><br />
-        <strong>Partly covered:</strong> Traffic lanes are mostly clear. A small ribbon of snow may still be on the road and shoulders.<br />
-        <strong>Mostly covered:</strong> The road is almost entirely covered. It has had some treatment, but large parts still have snow or ice.<br />
-        <strong>Covered:</strong> The road is completely covered. It may have had some treatment.<br />
-        <br />
-        <strong>Clear</strong> means IDOT reports no snow or ice on that stretch.<br />
-        <strong>No report</strong> means IDOT hasn’t rated that road.
-        <br /><br />
-        IDOT’s own map is at <a href="https://www.gettingaroundillinois.com/" target="_blank" rel="noopener noreferrer">Getting Around Illinois</a>.
-        <br /><br />
-        <strong>Local streets</strong> show up when you zoom in. They stay gray because villages don't publish plow reports. In Chicago, streets the city plowed in the last 12 hours turn green.
-        <br /><br />
-        <strong>Falling snow or rain</strong> on the map means the nearest National Weather Service airport station (O’Hare, DuPage, Aurora or Rockford) is reporting it now. Weather alerts come from the <a href="https://www.weather.gov/lot/" target="_blank" rel="noopener noreferrer">National Weather Service in Chicago</a>. The button next to the map switch turns the falling snow off.
-        <br /><br />
-        <strong>Use this as a guide.</strong> Check IDOT, the Illinois Tollway and your village for official notices.
-        <br /><br />
-        PlowWatch is an independent site. It isn't run by IDOT (the Illinois Department of Transportation) or the State of Illinois.
-      </p>
+        <h3>Where the data comes from</h3>
+        <div id="sourceList" class="source-list"></div>
+
+        <h3>Local streets</h3>
+        <p>Local streets show up when you zoom in. They stay gray because villages don’t publish plow reports. In Chicago, streets the city plowed in the last 12 hours turn green.</p>
+
+        <h3>Falling snow and weather alerts</h3>
+        <p>Falling snow or rain on the map means the nearest National Weather Service airport station (O’Hare, DuPage, Aurora or Rockford) is reporting it now. To turn it off, tap the cloud button at the top of the map. Weather alerts come from the <a href="https://www.weather.gov/lot/" target="_blank" rel="noopener noreferrer">National Weather Service in Chicago</a>.</p>
+
+        <h3>Use this as a guide</h3>
+        <p>Check IDOT, the Illinois Tollway and your village for official notices. PlowWatch is an independent site. It isn’t run by IDOT or the State of Illinois.</p>
+      </div>
     </div>
   </div>
 
@@ -1380,7 +1406,7 @@
       const baseRenderer = L.canvas({ pane: 'basePane', padding: 0.5 });
       const baseLayer = L.layerGroup().addTo(map);
       const townLabelGroups = [L.layerGroup(), L.layerGroup(), L.layerGroup()];   // big towns first, small towns only up close
-      const TOWN_LABEL_ZOOM = [9, 11, 13];
+      const TOWN_LABEL_ZOOM = [8.5, 11, 13];
 
       function ringArea(r) {
         let a = 0;
@@ -1416,8 +1442,34 @@
         });
       }
 
+      // Route names (I-90, IL-47) along the highways, about every 20 km, skipping any that would overlap
+      const routeLabelGroup = L.layerGroup();
+      if (PW) {
+        const placed = [];
+        PW.roads.forEach(road => {
+          const name = shortRoadName(road.name);
+          if (!/^(I|US|IL)-\d+$/.test(name)) return;
+          road.lines.forEach(line => {
+            let run = 10;   // km until the next label; the first sits 10 km in
+            for (let i = 1; i < line.length; i++) {
+              run -= haversineMiles(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]) * 1.609;
+              if (run > 0) continue;
+              run = 20;
+              const pt = map.project(line[i], 11);
+              if (placed.some(q => Math.abs(q.x - pt.x) < 70 && Math.abs(q.y - pt.y) < 26)) continue;
+              placed.push(pt);
+              L.marker(line[i], { pane: 'labelsPane', interactive: false, keyboard: false,
+                icon: L.divIcon({ className: 'route-label', html: escapeHtml(name), iconSize: null }) }).addTo(routeLabelGroup);
+            }
+          });
+        });
+      }
+
       function updateTownLabels() {
         const show = PW && currentMapStyle !== 'streets';
+        const routesOn = show && map.getZoom() >= 10.5;
+        if (routesOn && !map.hasLayer(routeLabelGroup)) routeLabelGroup.addTo(map);
+        if (!routesOn && map.hasLayer(routeLabelGroup)) map.removeLayer(routeLabelGroup);
         townLabelGroups.forEach((g, i) => {
           const on = show && map.getZoom() >= TOWN_LABEL_ZOOM[i];
           if (on && !map.hasLayer(g)) g.addTo(map);
@@ -1519,7 +1571,7 @@
           el.style.visibility = hide ? 'hidden' : '';
           if (!hide) shown.push(r);
         });
-        document.querySelectorAll('.town-label').forEach(el => {
+        document.querySelectorAll('.town-label, .route-label').forEach(el => {
           el.style.visibility = '';
           const r = el.getBoundingClientRect();
           el.style.visibility = shown.some(q => hit(q, r)) ? 'hidden' : '';
@@ -1643,8 +1695,8 @@
           idotSummary = conditionsSummary(filtered);
           setMainStatus('live', idotSummary, checked);
           feedStatus.idot.state = 'live';
-          feedStatus.idot.badge = 'Up to date';
-          feedStatus.idot.detail = `${checked}. IDOT rates each stretch of highway it plows (it calls these maintenance areas). This report has ${filtered.length} of them in the six counties. IDOT doesn\u2019t say when each rating last changed, so PlowWatch shows when it last checked.`;
+          feedStatus.idot.badge = 'Checked ' + clockTime(idotCheckedAt);
+          feedStatus.idot.detail = `${checked}. IDOT rates each stretch of highway it plows (it calls these maintenance areas). IDOT doesn\u2019t say when each rating last changed, so PlowWatch shows when it last checked.`;
         } catch (err) {
           feedStatus.idot.state = 'error';
           feedStatus.idot.badge = 'Unavailable';
@@ -1683,7 +1735,8 @@
       function areaName(raw) {
         const town = String(raw || '').replace(/^\s*\d+\s*-\s*/, '').replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase()
           .replace(/\b[a-z]/g, c => c.toUpperCase());
-        return town ? town + ' area' : 'IDOT area';
+        const fixed = town.replace(/\bDekalb\b/, 'DeKalb').replace(/\bHts\b/, 'Heights').replace(/\bMt\b/, 'Mount').replace(/\bMchenry\b/, 'McHenry');
+        return fixed ? fixed + ' area' : 'IDOT area';
       }
 
       // Name the highway someone tapped, from the Census roads built into the page ("N State Rte 31" -> "IL-31").
@@ -1732,7 +1785,7 @@
           const poly = L.polyline(hw.lines, {
             renderer: idotRenderer,
             color,
-            weight: isNoReport ? 4 : 5.5,
+            weight: roadWeight(hw),
             opacity: isNoReport ? 1 : 0.92,
             dashArray: isNoReport ? '7, 7' : null,
             lineCap: 'round',
@@ -1748,7 +1801,8 @@
             openRoadDetail({
               name: roadNameAt(ev.latlng) || hw.name,
               county: hw.county,
-              classification: hw.classification
+              classification: hw.classification,
+              meta: `Highway reports checked at ${clockTime(idotCheckedAt)}. IDOT doesn\u2019t say when this rating last changed.`
             });
           });
 
@@ -1757,12 +1811,15 @@
         });
       }
 
+      // Line width rises with severity, so the levels differ by more than hue (color-blind readers, glare on a phone)
+      function roadWeight(hw) { return [4, 5, 5, 6.5, 8][Math.max(0, hw.classification.severity)] || 5; }
+
       function highlightHighway(hw, layer) {
         if (selectedHighwayLayer) {
           selectedHighwayLayer.setStyle({ weight: selectedHighwayLayer._baseWeight || 5.5 });
         }
-        layer._baseWeight = hw.classification.key === 'none' ? 4 : 5.5;
-        layer.setStyle({ weight: 8.5 });
+        layer._baseWeight = roadWeight(hw);
+        layer.setStyle({ weight: roadWeight(hw) + 3 });
         layer.bringToFront();
         selectedHighwayLayer = layer;
       }
@@ -1790,7 +1847,10 @@
           alertsCheckedAt = Date.now();
           if (alerts.length > 0) {
             const firstEvent = (alerts[0].properties && alerts[0].properties.event) || 'Weather alert';
-            summaryEl.textContent = lastAlertSummary = alerts.length === 1 ? firstEvent : `${firstEvent} and ${alerts.length - 1} more alert${alerts.length > 2 ? 's' : ''}`;
+            const newSummary = alerts.length === 1 ? firstEvent : `${firstEvent} and ${alerts.length - 1} more alert${alerts.length > 2 ? 's' : ''}`;
+            if (newSummary !== lastAlertSummary) announce('Weather alert: ' + newSummary);
+            summaryEl.textContent = lastAlertSummary = newSummary;
+            banner.classList.remove('neutral');
 
             listEl.innerHTML = alerts.map(a => {
               const p = a.properties || {};
@@ -1821,6 +1881,7 @@
             summaryEl.textContent = `${lastAlertSummary} (as of ${clockTime(alertsCheckedAt)})`;
           } else if (!alertsCheckedAt) {
             summaryEl.textContent = 'Couldn\u2019t check weather alerts';
+            banner.classList.add('neutral');
             listEl.innerHTML = '<div class="alert-entry">PlowWatch will try again in 2 minutes. You can also check weather.gov.</div>';
             banner.classList.remove('hidden');
           }
@@ -1908,7 +1969,8 @@
           name: 'City plow ' + name,
           county: 'City of Chicago',
           classification: p.moving ? { label: 'Moving', pillClass: 'pill-plain' } : { label: 'Stopped', pillClass: 'pill-plain' },
-          meta: 'GPS update ' + (secs < 60 ? secs + ' s ago' : Math.round(secs / 60) + ' min ago')
+          meta: 'Location updated ' + (secs < 60 ? secs + ' seconds ago' : Math.round(secs / 60) + ' minutes ago') +
+            (map.getContainer().classList.contains('plows-stale') ? `. PlowWatch couldn\u2019t reach the city since ${clockTime(plowsCheckedAt)}.` : '')
         });
       }
 
@@ -1970,6 +2032,7 @@
             plows.delete(name);
           });
           plowsCheckedAt = now;
+          map.getContainer().classList.remove('plows-stale');
           const n = plows.size;
           status.textContent = n ? `${n} Chicago city plow${n === 1 ? '' : 's'} out now` : 'No Chicago city plows out now';
           if (chicagoOutline) chicagoOutline.setTooltipContent(n ? 'Chicago city plows' : 'Chicago city plows: none out');
@@ -1978,6 +2041,7 @@
           feedStatus.chicagoPlow.detail = `Checked ${clockTime(now)}. Truck positions from the City of Chicago, updated about every 30 seconds. Trucks move smoothly between GPS updates. The suburbs, the counties and IDOT don't publish plow locations.`;
         } catch (err) {
           status.textContent = plowsCheckedAt ? `Couldn\u2019t reach Chicago plows. Showing ${clockTime(plowsCheckedAt)}.` : 'Couldn\u2019t reach Chicago plows. Trying again.';
+          map.getContainer().classList.add('plows-stale');
           feedStatus.chicagoPlow.state = 'error';
           feedStatus.chicagoPlow.badge = 'Unavailable';
           feedStatus.chicagoPlow.detail = 'Couldn\u2019t reach the city\u2019s plow feed. PlowWatch will try again in 30 seconds.';
@@ -2165,7 +2229,7 @@
           drawn++;
         });
 
-        hint.textContent = currentMapStyle === 'streets' ? `${drawn} local streets. No plow reports.` : `${drawn} local streets. No plow reports. Use Street map for street names.`;
+        hint.textContent = currentMapStyle === 'streets' ? `${drawn} local streets. No plow reports.` : 'Local streets have no plow reports. Switch to Street map to see street names.';
         markHintSeen();
         clearTimeout(hintTimer);
         hintTimer = setTimeout(() => hint.classList.add('hidden'), 6000);
@@ -2272,7 +2336,7 @@
           `);
         });
 
-        if (!searched) items.push(`<div class="search-item-meta search-note">Press Enter or Search to look up towns and addresses</div>`);
+        if (!searched) items.push(`<div class="search-item-meta search-note">Press Search on your keyboard to find a town or address</div>`);
         else if (!places.length) items.push(`<div class="search-item-meta search-note">No places found for \u201c${escapeHtml(query)}\u201d. Try adding the town.</div>`);
         {
           searchDropdown.innerHTML = items.join('');
@@ -2325,6 +2389,7 @@
       const routeResultsEl = document.getElementById('routeResults');
 
       function setDriveOpen(isOpen) {
+        document.getElementById('btnClearDrive').textContent = 'Cancel';
         driveForm.classList.toggle('hidden', !isOpen);
         btnOpenDriveCta.classList.toggle('hidden', isOpen);
         if (isOpen) document.getElementById('driveFrom').focus();
@@ -2370,7 +2435,9 @@
 
         // Without road reports the answer would look like "no reports" instead of "unknown", so don't guess.
         if (!idotHighways.length) {
-          showDriveMessage('Road reports haven\u2019t loaded yet, so PlowWatch can\u2019t check this drive. Try again in a minute.', true);
+          showDriveMessage(feedStatus.idot.state === 'error'
+            ? 'PlowWatch can\u2019t reach IDOT right now, so it can\u2019t check this drive. It will try again in 2 minutes.'
+            : 'Road reports are still loading. Try again in a few seconds.', true);
           return;
         }
         const btnRun = document.getElementById('btnRunDrive');
@@ -2418,11 +2485,12 @@
           selectedRouteIdx = Math.max(0, activeRoutes.findIndex((rt, i) => i > 0 && hasLessSnow(rt, activeRoutes[0])));
 
           // Say which places were really used, so a partial match isn't hidden
-          const notes = [startPt, endPt].filter(pt => pt.approx).map(pt => `House number not found, so the drive uses ${pt.label}.`);
+          const notes = [startPt, endPt].filter(pt => pt.approx).map(pt => `PlowWatch couldn\u2019t find that house number. It used ${pt.label}.`);
           if (feedStatus.idot.state === 'error') notes.push(`Road reports are from ${clockTime(idotCheckedAt)}. PlowWatch couldn\u2019t get newer ones.`);
           if (notes.length) showDriveMessage(notes.join(' '), false); else driveStatusMsg.classList.add('hidden');
           document.getElementById('driveSummary').textContent = `${startPt.short} to ${endPt.short}`;
           driveForm.classList.add('has-results');
+          document.getElementById('btnClearDrive').textContent = 'Clear drive';
           document.body.classList.add('has-drive');
           if (isPhone()) setSheet(false);   // short peek: verdict on top, route visible above
           drawRoutesOnMap();
@@ -2524,14 +2592,16 @@
         const r = v => +v.toFixed(1);
         let badgeText = 'Not enough reports for this route';
         let pillClass = 'pill-none';
-        if (coveredMiles >= 0.3) { badgeText = 'Covered in places'; pillClass = 'pill-heavy'; }
-        else if (mostlyMiles >= 0.3) { badgeText = 'Mostly covered in places'; pillClass = 'pill-mostly'; }
-        else if (cautionMiles >= 0.3) { badgeText = 'Partly covered in places'; pillClass = 'pill-caution'; }
+        if (coveredMiles >= 0.05) { badgeText = 'Covered in places'; pillClass = 'pill-heavy'; }
+        else if (mostlyMiles >= 0.05) { badgeText = 'Mostly covered in places'; pillClass = 'pill-mostly'; }
+        else if (cautionMiles >= 0.05) { badgeText = 'Partly covered in places'; pillClass = 'pill-caution'; }
         else if (clearMiles >= 0.5) { badgeText = noReportMiles > clearMiles ? 'Clear where reported' : 'Clear'; pillClass = 'pill-clear'; }
 
-        const worstSev = coveredMiles >= 0.3 ? 4 : mostlyMiles >= 0.3 ? 3 : cautionMiles >= 0.3 ? 2 : 0;
-        const worst = Object.entries(worstRoads).filter(([k]) => +k[0] === worstSev).sort((a, b) => b[1] - a[1])[0];
-        const worstWord = ['', '', 'Partly covered', 'Mostly covered', 'Covered'][worstSev];
+        const worstSev = coveredMiles >= 0.05 ? 4 : mostlyMiles >= 0.05 ? 3 : cautionMiles >= 0.05 ? 2 : 0;
+        // Name the worst road that has at least a mile of it; a 0.1-mile patch shouldn't hide 12 miles of the next level down
+        const ranked = Object.entries(worstRoads).sort((a, b) => b[0][0] - a[0][0] || b[1] - a[1]);
+        const worst = ranked.find(([, mi]) => mi >= 1) || ranked[0];
+        const worstWord = worst ? ['', '', 'Partly covered', 'Mostly covered', 'Covered'][+worst[0][0]] : '';
         return {
           worstLine: worst ? `${worstWord} on ${worst[0].slice(2)} (${r(worst[1])} mi)` : '',
           clearMiles: r(clearMiles),
@@ -2741,7 +2811,7 @@
           const rows = Object.entries(byCounty[county]).sort((a, b) => b[1].severity - a[1].severity || a[0].localeCompare(b[0]));
           return `<li><h3>${escapeHtml(county)}</h3><ul>${rows.map(([name, cl]) => `<li><span>${escapeHtml(name)}</span><span>${escapeHtml(cl.label)}</span></li>`).join('')}</ul></li>`;
         }).join('');
-        document.getElementById('roadList').innerHTML = `<ul class="road-list">${html}</ul><p class="road-list-time">Highway reports checked at ${clockTime(idotCheckedAt || Date.now())}.</p>`;
+        document.getElementById('roadList').innerHTML = `<p class="road-list-time">IDOT rates highways by area. Each area covers the state highways around that town.</p><ul class="road-list">${html}</ul><p class="road-list-time">Highway reports checked at ${clockTime(idotCheckedAt || Date.now())}.</p>`;
       }
 
       function setMainStatus(state, text, meta) {
@@ -2902,6 +2972,7 @@
           const view = COUNTY_VIEWS[c];
           if (!view) return;
           document.querySelectorAll('[data-county]').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+          if (isPhone()) setSheet(false);
           if (prefersReducedMotion()) map.setView(view.center, view.zoom, { animate: false });
           else map.flyTo(view.center, view.zoom, { duration: 0.7 });
         });
