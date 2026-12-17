@@ -79,6 +79,9 @@
       --map-road: #CDC5B4;
       --map-interstate: #B2A994;
       --map-town-label: #6E6859;
+      --plow-bg: #1F1E1B;
+      --plow-fg: #FFFFFF;
+      --plow-trail: #1F1E1B;
 
       --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -136,6 +139,9 @@
       --map-road: #3D3A33;
       --map-interstate: #514C43;
       --map-town-label: #9C968A;
+      --plow-bg: #F4F1EA;
+      --plow-fg: #1C1B18;
+      --plow-trail: #F4F1EA;
 
       --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
       --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.35);
@@ -552,6 +558,25 @@
       color: var(--text-muted);
       flex-shrink: 0;
     }
+
+    .plow-status {
+      margin: -8px 2px 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Live city plow: a small truck seen from above, turned to its heading */
+    .plow-marker span {
+      display: block;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--plow-bg);
+      color: var(--plow-fg);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      transition: transform 0.6s ease-out;
+    }
+    .plow-marker svg { display: block; width: 26px; height: 26px; }
 
     /* County Quick-Jump Pills */
     .section-heading {
@@ -1233,6 +1258,7 @@
           </div>
           <span id="mainStatusTime" class="live-strip-time"></span>
         </div>
+        <p id="plowStatus" class="plow-status" aria-live="polite">Checking Chicago plows…</p>
 
         <!-- Search Box -->
         <div class="search-wrap">
@@ -1508,12 +1534,12 @@
           detail: 'Loads real neighborhood street shapes automatically when zoomed into a town.'
         },
         chicagoPlow: {
-          title: 'Chicago Plow Tracker',
+          title: 'City of Chicago plows',
           state: 'loading',
           badge: 'Checking…',
-          detail: 'Checking City of Chicago winter road operations feed.',
-          link: 'https://plow-tracker-chicago.hub.arcgis.com/',
-          linkLabel: 'Open Chicago Plow Tracker ↗'
+          detail: 'Checking the city\u2019s live plow GPS feed.',
+          link: 'https://www.chicago.gov/city/en/depts/streets/supp_info/chicagoshovels.html',
+          linkLabel: 'Chicago Shovels (the city\u2019s plow tracker)'
         }
       };
 
@@ -1660,8 +1686,24 @@
       }
 
       // Draw 6-County Boundaries
+      let chicagoOutline = null;
+      // The label only makes sense once you're looking at the city; zoomed out it would sit on the suburbs.
+      function showChicagoLabel() {
+        if (!chicagoOutline) return;
+        if (map.getZoom() >= 11) chicagoOutline.openTooltip([41.985, -87.745]);
+        else chicagoOutline.closeTooltip();
+      }
+      map.on('zoomend', showChicagoLabel);
       function renderCounties() {
         countyLayerGroup.clearLayers();
+        const chi = PW && PW.places.find(p => p.name === 'Chicago');
+        if (chi) {
+          const label = chicagoOutline ? chicagoOutline.getTooltip().getContent() : 'Live city plows';
+          chicagoOutline = L.polygon(chi.rings, {
+            interactive: false, color: getCssColor('--text-secondary'), weight: 1.2, opacity: 0.5, dashArray: '2, 5', fill: false
+          }).bindTooltip(label, { permanent: true, direction: 'center', className: 'county-label' }).addTo(countyLayerGroup);
+          showChicagoLabel();
+        }
         const stroke = currentTheme === 'dark' ? '#706A5E' : '#9C9484';
         // Real county outlines when the Census map is built in; the rough boxes only as a fallback
         const counties = PW ? PW.counties.map(c => ({
@@ -1945,85 +1987,202 @@
         renderDataInfoModal();
       }
 
-      // LIVE 3: Chicago Plow Tracker (Read-Only Best-Effort + Direct Link Backup)
-      async function fetchChicagoPlowTracker() {
-        chicagoPlowLayer.clearLayers();
-        feedStatus.chicagoPlow.state = 'loading';
-        feedStatus.chicagoPlow.badge = 'Checking…';
+      // LIVE 3: City of Chicago plows: live GPS from the city's own tracker layers, about every 30 s.
+      // Only the truck number, time, speed and heading are requested (the layers also hold VINs; never asked for).
+      // The suburbs, county DOTs, IDOT and the Tollway publish no plow locations.
+      const CITY_ARCGIS = 'https://services7.arcgis.com/A03QrhyHnDaUmK0W/arcgis/rest/services/';
+      const PLOW_URLS = ['Trucks_less_than_S11530', 'Trucks_greater_than_S11529_and_less_than_S11758', 'Trucks_greater_than_S11757']
+        .map(n => CITY_ARCGIS + n + '/FeatureServer/0/query?where=' +
+          encodeURIComponent('dateTime BETWEEN CURRENT_TIMESTAMP - 0.003472222 AND CURRENT_TIMESTAMP') +   // last 5 min, the city tracker's own rule
+          '&outFields=vehicleName,dateTime,speed,bearing&outSR=4326&f=json');
+      const PLOW_MS = 30 * 1000;
+      const TRAIL_MS = 3 * 60 * 1000;
+      const PLOW_SVG = '<svg viewBox="0 0 26 26" aria-hidden="true"><g fill="currentColor"><rect x="7" y="4.5" width="12" height="2.6" rx="1"/><rect x="10" y="8.2" width="6" height="4.6" rx="1"/><rect x="10.4" y="13.6" width="5.2" height="8" rx="1"/></g></svg>';
+      const plows = new Map();   // truck number -> state
+      let lastPlowFetch = 0;
+      let plowFetching = false;
+      let plowsCheckedAt = 0;
+      const plowTrailRenderer = L.canvas({ pane: 'localStreetsPane' });
 
-        try {
-          // Read-only check against Chicago's public Plow Tracker ArcGIS Hub app/item
-          const item = await fetchJsonWithTimeout(
-            'https://www.arcgis.com/sharing/rest/content/items/43275a4a452e47b9b073fa3e3a10dd3f?f=json',
-            null,
-            9000
-          );
-          if (item && item.id) {
-            // Hub app exists, check if a public feature layer is directly exposed
-            const hubSearch = await fetchJsonWithTimeout(
-              'https://plow-tracker-chicago.hub.arcgis.com/api/v3/datasets?filter[type]=Feature%20Service&page[size]=5',
-              null,
-              9000
-            ).catch(() => null);
+      // Between two real GPS fixes the truck has to get from A to B somehow. Chicago is a grid, so a truck heading
+      // north-south drives along that street first and then turns; diagonals and unknown headings go straight.
+      function glidePath(a, b, bearing) {
+        const km = haversineMiles(a[0], a[1], b[0], b[1]) * 1.609;
+        if (km < 0.005 || km > 1.5) return [b];          // parked, or too big a jump to guess: just move it
+        const h = ((bearing % 180) + 180) % 180;
+        if (bearing >= 0 && (h < 20 || h > 160)) return [a, [b[0], a[1]], b];
+        if (bearing >= 0 && Math.abs(h - 90) < 20) return [a, [a[0], b[1]], b];
+        return [a, b];
+      }
 
-            let liveFeaturesCount = 0;
-            if (hubSearch && Array.isArray(hubSearch.data)) {
-              for (const ds of hubSearch.data) {
-                const svcUrl = ds && ds.attributes && ds.attributes.url;
-                if (svcUrl && /FeatureServer/i.test(svcUrl)) {
-                  const q = await fetchJsonWithTimeout(
-                    svcUrl.replace(/\/$/, '') + '/query?where=1%3D1&outFields=*&outSR=4326&f=geojson&resultRecordCount=300',
-                    null,
-                    9000
-                  ).catch(() => null);
-                  if (q && Array.isArray(q.features) && q.features.length > 0) {
-                    liveFeaturesCount += q.features.length;
-                    L.geoJSON(q.features, {
-                      pane: 'localStreetsPane',
-                      style: () => ({
-                        color: getCssColor('--road-clear'),
-                        weight: 3.5,
-                        opacity: 0.85
-                      }),
-                      onEachFeature: (feat, layer) => {
-                        const p = feat.properties || {};
-                        const label = p.STREET || p.ST_NAME || p.NAME || 'Chicago Plow Route';
-                        layer.on('click', (ev) => {
-                          L.DomEvent.stopPropagation(ev);
-                          openRoadDetail({
-                            name: String(label),
-                            county: 'City of Chicago (Cook County)',
-                            classification: classifyCondition('clear'),
-                            officialQuote: 'Listed on City of Chicago Plow Tracker feed.',
-                            meta: 'Source: City of Chicago Streets & Sanitation'
-                          });
-                        });
-                      }
-                    }).addTo(chicagoPlowLayer);
-                    break;
-                  }
-                }
-              }
-            }
-
-            if (liveFeaturesCount > 0) {
-              feedStatus.chicagoPlow.state = 'live';
-              feedStatus.chicagoPlow.badge = `Live (${liveFeaturesCount})`;
-              feedStatus.chicagoPlow.detail = `Showing ${liveFeaturesCount} Chicago street segments from the city plow feed.`;
-            } else {
-              feedStatus.chicagoPlow.state = 'idle';
-              feedStatus.chicagoPlow.badge = 'Inactive / Link Only';
-              feedStatus.chicagoPlow.detail = 'Chicago only activates residential plow tracking during snowstorms. Streets stay marked No Report when inactive.';
-            }
-          } else {
-            throw new Error('Feed not active');
-          }
-        } catch (err) {
-          feedStatus.chicagoPlow.state = 'idle';
-          feedStatus.chicagoPlow.badge = 'Link Only';
-          feedStatus.chicagoPlow.detail = 'Chicago Plow Tracker could not be read directly from the browser. Use the button below to view it directly.';
+      // Points along a path up to fraction f of its length, ending at the exact position.
+      function pathUpTo(path, f) {
+        if (path.length < 2 || f >= 1) return path.slice();
+        const seg = [];
+        let total = 0;
+        for (let i = 0; i < path.length - 1; i++) {
+          const d = haversineMiles(path[i][0], path[i][1], path[i + 1][0], path[i + 1][1]);
+          seg.push(d);
+          total += d;
         }
-        renderDataInfoModal();
+        let left = total * Math.max(0, f);
+        const out = [path[0]];
+        for (let i = 0; i < seg.length; i++) {
+          if (left <= seg[i] || i === seg.length - 1) {
+            const t = seg[i] ? Math.min(1, left / seg[i]) : 1;
+            out.push([path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t]);
+            return out;
+          }
+          left -= seg[i];
+          out.push(path[i + 1]);
+        }
+        return out;
+      }
+
+      function glideFraction(p, now) {
+        return p.path.length < 2 ? 1 : Math.min(1, (now - p.start) / PLOW_MS);
+      }
+
+      function drawPlow(p, now) {
+        const done = pathUpTo(p.path, glideFraction(p, now));
+        const pos = done[done.length - 1];
+        p.marker.setLatLng(pos);
+        // Trail: older part fainter than the last 90 seconds.
+        const cut = now - 90 * 1000;
+        const old = p.track.filter(x => x.t >= now - TRAIL_MS && x.t < cut).map(x => x.ll);
+        const recent = p.track.filter(x => x.t >= cut).map(x => x.ll).concat(done.slice(1));
+        if (old.length) recent.unshift(old[old.length - 1]);
+        p.oldTrail.setLatLngs(old);
+        p.recentTrail.setLatLngs(recent);
+      }
+
+      function openPlowCard(name) {
+        const p = plows.get(name);
+        if (!p) return;
+        const secs = Math.max(0, Math.round((Date.now() - p.t) / 1000));
+        openRoadDetail({
+          name: 'City plow ' + name,
+          county: 'City of Chicago',
+          classification: p.moving ? { label: 'Moving', pillClass: 'pill-clear' } : { label: 'Stopped', pillClass: 'pill-none' },
+          meta: 'GPS update ' + (secs < 60 ? secs + ' s ago' : Math.round(secs / 60) + ' min ago')
+        });
+      }
+
+      function updatePlow(name, ll, a, now) {
+        const bearing = a.bearing >= 0 ? a.bearing : -1;
+        let p = plows.get(name);
+        if (!p) {
+          const trail = { renderer: plowTrailRenderer, interactive: false, color: getCssColor('--plow-trail'), weight: 3, lineCap: 'round', lineJoin: 'round' };
+          p = {
+            t: a.dateTime, path: [ll], start: now, track: [{ ll, t: now }], bearing,
+            oldTrail: L.polyline([], { ...trail, opacity: 0.2 }).addTo(chicagoPlowLayer),
+            recentTrail: L.polyline([], { ...trail, opacity: 0.55 }).addTo(chicagoPlowLayer),
+            marker: L.marker(ll, {
+              icon: L.divIcon({ className: 'plow-marker', iconSize: [26, 26], iconAnchor: [13, 13], html: '<span>' + PLOW_SVG + '</span>' }),
+              title: 'City plow ' + name,
+              riseOnHover: true
+            }).addTo(chicagoPlowLayer)
+          };
+          p.marker.on('click', ev => { L.DomEvent.stopPropagation(ev); openPlowCard(name); });
+          plows.set(name, p);
+        } else if (a.dateTime !== p.t) {
+          // keep where it has already driven, then glide to the new fix
+          const done = pathUpTo(p.path, glideFraction(p, now));
+          done.slice(1).forEach(x => p.track.push({ ll: x, t: now }));
+          p.track = p.track.filter(x => x.t >= now - TRAIL_MS);
+          p.path = glidePath(done[done.length - 1], ll, bearing >= 0 ? bearing : p.bearing);
+          p.start = now;
+          p.t = a.dateTime;
+        }
+        if (bearing >= 0) p.bearing = bearing;
+        p.moving = a.speed > 2;   // the feed gives no unit, so the card says Moving/Stopped instead of a number
+        const el = p.marker.getElement();
+        if (el && p.bearing >= 0) el.firstChild.style.transform = 'rotate(' + p.bearing + 'deg)';
+      }
+
+      async function fetchPlows() {
+        if (plowFetching) return;
+        plowFetching = true;
+        lastPlowFetch = Date.now();
+        const status = document.getElementById('plowStatus');
+        try {
+          const results = await Promise.all(PLOW_URLS.map(u => fetchJsonWithTimeout(u, null, 15000)));
+          const now = Date.now();
+          const seen = new Set();
+          results.forEach(r => {
+            if (r.error) throw new Error(r.error.message || 'city feed error');
+            (r.features || []).forEach(f => {
+              const a = f.attributes || {};
+              const g = f.geometry;
+              if (!a.vehicleName || !g || !isFinite(g.x) || !isFinite(g.y)) return;
+              seen.add(a.vehicleName);
+              updatePlow(String(a.vehicleName), [g.y, g.x], a, now);
+            });
+          });
+          plows.forEach((p, name) => {
+            if (seen.has(name)) return;
+            chicagoPlowLayer.removeLayer(p.marker).removeLayer(p.oldTrail).removeLayer(p.recentTrail);
+            plows.delete(name);
+          });
+          plowsCheckedAt = now;
+          const n = plows.size;
+          status.textContent = n ? `${n} Chicago plow${n === 1 ? '' : 's'} out right now` : 'No Chicago plows out right now';
+          if (chicagoOutline) chicagoOutline.setTooltipContent(n ? 'Live city plows' : 'Live city plows · none out');
+          feedStatus.chicagoPlow.state = 'live';
+          feedStatus.chicagoPlow.badge = n ? `${n} out` : 'None out';
+          feedStatus.chicagoPlow.detail = `Checked ${clockTime(now)}. Live GPS from the City of Chicago, updated about every 30 seconds. Between updates PlowWatch glides each truck along the street grid; every stop is a real GPS position. Suburbs and IDOT don't publish plow locations.`;
+        } catch (err) {
+          status.textContent = plowsCheckedAt ? `Couldn't reach Chicago plows · showing ${clockTime(plowsCheckedAt)}` : "Couldn't reach Chicago plows · retrying";
+          feedStatus.chicagoPlow.state = 'error';
+          feedStatus.chicagoPlow.badge = 'Unavailable';
+          feedStatus.chicagoPlow.detail = `Couldn't reach the city's plow feed (${err.message || 'network error'}). PlowWatch will try again in 30 seconds.`;
+        } finally {
+          plowFetching = false;
+          renderDataInfoModal();
+        }
+      }
+
+      // Move icons every 100 ms, only for trucks near the view, only while the tab is visible.
+      setInterval(() => {
+        if (document.hidden || !plows.size) return;
+        if (Date.now() - lastPlowFetch >= PLOW_MS) fetchPlows();
+        const now = Date.now();
+        const view = map.getBounds().pad(0.25);
+        plows.forEach(p => { if (view.contains(p.marker.getLatLng())) drawPlow(p, now); });
+      }, 100);
+      setInterval(() => { if (!document.hidden && !plows.size && Date.now() - lastPlowFetch >= PLOW_MS) fetchPlows(); }, 5000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastPlowFetch >= PLOW_MS) fetchPlows(); });
+
+      // Streets the city says it plowed in the last 12 hours, for the area in view (zoomed in only).
+      const SNOW_ROUTES_URL = CITY_ARCGIS + 'SnowRoutes_public_2fe25e826b3b49f496584ff4f32b2f59/FeatureServer/0/query';
+      const CHICAGO_BOX = L.latLngBounds([41.64, -87.94], [42.03, -87.52]);
+      const plowedLayer = L.layerGroup().addTo(map);
+
+      async function fetchPlowedStreets(bounds) {
+        if (!bounds.intersects(CHICAGO_BOX)) return;
+        const box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].map(v => v.toFixed(4)).join(',');
+        const url = SNOW_ROUTES_URL + '?where=' + encodeURIComponent('lastserviced >= CURRENT_TIMESTAMP - 0.5') +
+          '&geometry=' + box + '&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects' +
+          '&outFields=roadname,lastserviced&outSR=4326&f=geojson';
+        try {
+          const data = await fetchJsonWithTimeout(url, null, 12000);
+          plowedLayer.clearLayers();
+          (data.features || []).forEach(f => {
+            const p = f.properties || {};
+            const hrs = (Date.now() - p.lastserviced) / 3600000;
+            const when = hrs < 1 ? Math.max(1, Math.round(hrs * 60)) + ' min ago' : Math.round(hrs) + ' h ago';
+            const name = String(p.roadname || 'City street').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+            L.polyline(extractLatLngLines(f.geometry), { pane: 'localStreetsPane', color: getCssColor('--road-clear'), weight: 4, opacity: 0.85 })
+              .bindTooltip(escapeHtml(name) + '<br/>Plowed ' + when, { sticky: true, direction: 'top', className: 'road-tooltip' })
+              .on('click', ev => {
+                L.DomEvent.stopPropagation(ev);
+                openRoadDetail({ name, county: 'City of Chicago', classification: { label: 'Plowed ' + when, pillClass: 'pill-clear' } });
+              })
+              .addTo(plowedLayer);
+          });
+        } catch (e) {
+          // street status is extra; the trucks and IDOT still work without it
+        }
       }
 
       // LIVE 4: Real OpenStreetMap Neighborhood Streets (Loaded ONLY at Zoom 14+)
@@ -2034,6 +2193,7 @@
 
         if (!showLocal) {
           localStreetsLayer.clearLayers();
+          plowedLayer.clearLayers();
           lastLocalFetchKey = null;
           hint.classList.add('hidden');
           feedStatus.streets.state = 'idle';
@@ -2045,6 +2205,7 @@
 
         if (zoom < 14) {
           localStreetsLayer.clearLayers();
+          plowedLayer.clearLayers();
           lastLocalFetchKey = null;
           hint.textContent = 'Zoom into any town to see neighborhood streets';
           hint.classList.remove('hidden');
@@ -2078,6 +2239,7 @@
 
         feedStatus.streets.state = 'loading';
         feedStatus.streets.badge = 'Loading…';
+        fetchPlowedStreets(b);
 
         const overpassQuery =
           `[out:json][timeout:14];(way["highway"~"^(residential|tertiary|secondary|unclassified)$"]["name"](${south},${west},${north},${east}););out geom qt 260;`;
@@ -2694,6 +2856,8 @@
         applyBasemap();
         renderCounties();
         renderIdotHighways();
+        const trail = getCssColor('--plow-trail');
+        plows.forEach(p => { p.oldTrail.setStyle({ color: trail }); p.recentTrail.setStyle({ color: trail }); });
         if (activeRoutes.length) drawRoutesOnMap();
         if (map.getZoom() >= 14 && document.getElementById('toggleLocalStreets').checked) {
           lastLocalFetchKey = null;
@@ -2747,8 +2911,7 @@
         icon.classList.add('spinning');
         await Promise.allSettled([
           fetchIdotHighways(),
-          fetchNwsAlerts(),
-          fetchChicagoPlowTracker()
+          fetchNwsAlerts()
         ]);
         icon.classList.remove('spinning');
         refreshing = false;
@@ -2779,6 +2942,7 @@
       // Initial Load
       renderDataInfoModal();
       refreshAll();
+      fetchPlows();
       scheduleLocalStreetsUpdate();
     }
   </script>
