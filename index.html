@@ -869,6 +869,8 @@
     }
     .plow-marker svg { display: block; width: 26px; height: 26px; }
 
+    #weatherFx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 450; }
+
     /* Live plows: full truck icons up close, small dots when zoomed out so the city doesn't turn into one blob */
     .plows-small .plow-marker span { width: 9px !important; height: 9px !important; margin: 8.5px; box-shadow: none; }
     .plows-small .plow-marker svg { display: none; }
@@ -945,6 +947,7 @@
 </head>
 <body>
 
+  <canvas id="weatherFx" aria-hidden="true"></canvas>
   <div id="map" role="application" aria-label="Map of winter road conditions in Boone, McHenry, DeKalb, Kane, DuPage and Cook counties"></div>
 
   <button id="btnReopenPanel" class="reopen-btn hidden" type="button">
@@ -989,6 +992,7 @@
           <p class="live-meta"><span id="mainStatusDot" class="status-dot loading"></span><span id="mainStatusTime">Checking</span></p>
           <p id="mainStatusText" class="live-strip-text">Checking road reports…</p>
           <p id="plowStatus" class="plow-status">Checking Chicago plows…</p>
+          <p id="weatherNote" class="plow-status hidden"></p>
           <button id="btnRetry" class="text-link-btn retry-btn hidden" type="button">Try again</button>
           <ul class="peek-legend" aria-label="Road colors">
             <li><span class="legend-swatch" style="background: var(--road-clear);"></span>Clear</li>
@@ -1087,6 +1091,9 @@
         <button class="style-btn active" type="button" data-mapstyle="clean" aria-pressed="true">Simple</button>
         <button class="style-btn" type="button" data-mapstyle="streets" aria-pressed="false">Street map</button>
       </div>
+      <button id="btnWeather" class="map-btn on hidden" type="button" title="Weather effect" aria-label="Weather effect" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 9a3.5 3.5 0 0 1 0 7z"/><line x1="9" y1="19" x2="9" y2="21"/><line x1="13" y1="19" x2="13" y2="21"/></svg>
+      </button>
       <button id="btnLocate" class="map-btn" type="button" title="Show my location" aria-label="Show my location">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
       </button>
@@ -1133,6 +1140,8 @@
         <strong>Highway colors</strong> come from the Illinois Department of Transportation's winter road reports. IDOT rates each maintenance area as a whole, so a whole stretch of highway shares one color.
         <br /><br />
         <strong>Local streets</strong> show up when you zoom in. They stay gray because villages don't publish plow reports. In Chicago, streets the city plowed in the last 12 hours turn green.
+        <br /><br />
+        <strong>Falling snow or rain</strong> on the map means the nearest National Weather Service airport station (O’Hare, DuPage, Aurora or Rockford) is reporting it right now. The button next to the map switch turns it off.
         <br /><br />
         <strong>Use this as a guide.</strong> Check IDOT, the Illinois Tollway and your village for official notices.
       </p>
@@ -1730,7 +1739,7 @@
           '&outFields=vehicleName,dateTime,speed,bearing&outSR=4326&f=json');
       const PLOW_MS = 30 * 1000;
       const TRAIL_MS = 3 * 60 * 1000;
-      const PLOW_SVG = '<svg viewBox="0 0 26 26" aria-hidden="true"><g fill="currentColor"><rect x="7" y="4.5" width="12" height="2.6" rx="1"/><rect x="10" y="8.2" width="6" height="4.6" rx="1"/><rect x="10.4" y="13.6" width="5.2" height="8" rx="1"/></g></svg>';
+      const PLOW_SVG = '<svg viewBox="0 0 26 26" aria-hidden="true"><rect x="3.5" y="2.8" width="19" height="4" rx="2" fill="currentColor"/><rect x="7.5" y="7.6" width="11" height="15" rx="5" fill="currentColor"/><rect x="9.6" y="9.6" width="6.8" height="4.2" rx="2" fill="var(--plow-bg)"/><rect x="10" y="16" width="6" height="4.6" rx="2" fill="var(--plow-bg)" opacity=".45"/></svg>';
       const plows = new Map();   // truck number -> state
       let lastPlowFetch = 0;
       let plowFetching = false;
@@ -2700,6 +2709,84 @@
       setInterval(refreshIfDue, 15000);
       document.addEventListener('visibilitychange', refreshIfDue);
 
+      // ---- Weather overlay: the latest real NWS observation near the map center, drawn as falling snow or rain ----
+      const WX_STATIONS = [['KORD', 'O\u2019Hare', 41.9786, -87.9048], ['KDPA', 'DuPage', 41.9078, -88.2486], ['KARR', 'Aurora', 41.7719, -88.4757], ['KRFD', 'Rockford', 42.1954, -89.0972]];
+      function weatherFromObs(p) {
+        if (!p || (p.timestamp && Date.now() - Date.parse(p.timestamp) > 90 * 60000)) return null;
+        const pw = (Array.isArray(p.presentWeather) ? p.presentWeather : []).filter(w => w.intensity !== 'in_vicinity');
+        const text = (pw.map(w => w.weather || '').join(' ') + ' ' + (p.textDescription || '')).toLowerCase();
+        const kind = /freezing|ice.pellets|sleet/.test(text) ? 'mix' : /snow/.test(text) ? 'snow' : /rain|drizzle|shower/.test(text) ? 'rain' : null;
+        if (!kind || /vicinity/.test(String(p.textDescription || '').toLowerCase())) return null;
+        const inten = (pw.find(w => w.intensity) || {}).intensity || (/heavy/.test(text) ? 'heavy' : /light/.test(text) ? 'light' : 'moderate');
+        return { kind, level: inten === 'heavy' ? 3 : inten === 'light' ? 1 : 2 };
+      }
+
+      const wxCanvas = document.getElementById('weatherFx'), wxCtx = wxCanvas.getContext('2d');
+      const wxBtn = document.getElementById('btnWeather'), wxNote = document.getElementById('weatherNote');
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let wx = null, wxOn = true, wxParticles = [], wxRaf = 0, wxLast = 0;
+      try { wxOn = localStorage.getItem('plowwatch_wx_off') !== '1'; } catch (e) {}
+
+      function wxSpawn(kind, w, h, anywhere) {
+        const rain = kind === 'rain' || (kind === 'mix' && Math.random() < 0.5);
+        return { rain, x: Math.random() * (w + 80) - 40, y: anywhere ? Math.random() * h : -20, v: rain ? 520 + Math.random() * 200 : 35 + Math.random() * 40, r: rain ? 9 + Math.random() * 8 : 1.2 + Math.random() * 1.8, ph: Math.random() * 6.28 };
+      }
+      function wxFrame(t) {
+        const w = wxCanvas.width = innerWidth, h = wxCanvas.height = innerHeight, dt = Math.min(0.05, (t - wxLast) / 1000 || 0.016);
+        wxLast = t;
+        wxCtx.clearRect(0, 0, w, h);
+        const dark = currentTheme === 'dark';
+        for (const q of wxParticles) {
+          q.y += q.v * dt; q.ph += dt;
+          if (q.rain) { q.x -= 60 * dt; } else { q.x += Math.sin(q.ph * 1.3) * 18 * dt; }
+          if (q.y > h + 20) Object.assign(q, wxSpawn(wx.kind, w, h, false));
+          if (q.rain) {
+            wxCtx.strokeStyle = dark ? 'rgba(170,200,235,0.5)' : 'rgba(70,110,160,0.5)'; wxCtx.lineWidth = 1.2;
+            wxCtx.beginPath(); wxCtx.moveTo(q.x, q.y); wxCtx.lineTo(q.x - q.r * 0.14, q.y - q.r); wxCtx.stroke();
+          } else {
+            wxCtx.beginPath(); wxCtx.arc(q.x, q.y, q.r, 0, 6.283);
+            wxCtx.fillStyle = 'rgba(255,255,255,0.9)'; wxCtx.fill();
+            if (!dark) { wxCtx.strokeStyle = 'rgba(80,110,140,0.35)'; wxCtx.lineWidth = 0.8; wxCtx.stroke(); }
+          }
+        }
+        wxRaf = requestAnimationFrame(wxFrame);
+      }
+      function applyWeather() {
+        cancelAnimationFrame(wxRaf); wxRaf = 0;
+        wxCtx.clearRect(0, 0, wxCanvas.width, wxCanvas.height);
+        wxBtn.classList.toggle('hidden', !wx);
+        wxBtn.classList.toggle('on', wxOn); wxBtn.setAttribute('aria-pressed', String(wxOn));
+        if (!wx || !wxOn || reduceMotion.matches || document.hidden) return;
+        const n = Math.min(150, wx.level * 50);
+        while (wxParticles.length > n) wxParticles.pop();
+        while (wxParticles.length < n) wxParticles.push(wxSpawn(wx.kind, innerWidth, innerHeight, true));
+        wxParticles.forEach(q => { q.rain = wx.kind === 'rain' ? true : wx.kind === 'snow' ? false : q.rain; });
+        wxRaf = requestAnimationFrame(wxFrame);
+      }
+      async function fetchWeather() {
+        const c = map.getCenter();
+        const st = WX_STATIONS.slice().sort((a, b) => Math.hypot(a[2] - c.lat, (a[3] - c.lng) * 0.75) - Math.hypot(b[2] - c.lat, (b[3] - c.lng) * 0.75))[0];
+        try {
+          const d = await fetchJsonWithTimeout(`https://api.weather.gov/stations/${st[0]}/observations/latest`, { headers: { 'Accept': 'application/geo+json' } }, 10000);
+          wx = weatherFromObs(d && d.properties);
+          if (wx) wx.station = st[1];
+        } catch (e) { wx = null; }   // can't reach NWS: show nothing rather than guess
+        const word = wx && ({ snow: 'snow', rain: 'rain', mix: 'freezing rain or sleet' })[wx.kind];
+        wxNote.textContent = wx ? (['', 'Light ', '', 'Heavy '][wx.level] + word).replace(/^./, m => m.toUpperCase()) + ' at ' + wx.station : '';
+        wxNote.classList.toggle('hidden', !wx);
+        applyWeather();
+      }
+      wxBtn.addEventListener('click', () => {
+        wxOn = !wxOn;
+        try { localStorage.setItem('plowwatch_wx_off', wxOn ? '0' : '1'); } catch (e) {}
+        applyWeather();
+      });
+      reduceMotion.addEventListener('change', applyWeather);
+      let wxChecked = 0;
+      const wxIfDue = () => { if (!document.hidden && Date.now() - wxChecked >= REFRESH_MS) { wxChecked = Date.now(); fetchWeather(); } };
+      setInterval(wxIfDue, 15000);
+      document.addEventListener('visibilitychange', () => { wxIfDue(); applyWeather(); });
+
       // Escape key closes open modal or road card
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -2718,6 +2805,7 @@
       renderDataInfoModal();
       refreshAll();
       fetchPlows();
+      wxIfDue();
       showMyLocation(false);
       scheduleLocalStreetsUpdate();
     }
