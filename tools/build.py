@@ -20,7 +20,7 @@ def main():
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")   # can't close the script tag early
     a = page.index(START) + len(START)
     b = page.index(END)
-    page = page[:a] + "\n  <script>window.PLOWWATCH_MAP=" + blob + ";</script>\n  " + page[b:]
+    page = page[:a] + '\n  <script id="pwmap" type="application/json">' + blob + "</script>\n  " + page[b:]
     open("index.html", "w", encoding="utf-8").write(page)
     print(f"index.html: map data inlined ({len(blob) // 1024} KB)")
 
