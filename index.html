@@ -223,7 +223,7 @@
       font-weight: 700;
       letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: #6B6558;
+      color: #4F4A3F;
       text-shadow: 0 1px 3px rgba(255, 255, 255, 0.92), 0 0 8px rgba(250, 249, 245, 0.9);
       pointer-events: none;
     }
@@ -350,8 +350,8 @@
     .header-actions { display: flex; gap: 4px; flex-shrink: 0; }
 
     .icon-btn {
-      width: 40px;
-      height: 40px;
+      width: 44px;
+      height: 44px;
       border-radius: var(--radius-sm);
       border: 1px solid transparent;
       background: transparent;
@@ -590,6 +590,7 @@
       cursor: pointer;
       list-style: none;
     }
+    .county-details summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     .county-details summary::-webkit-details-marker { display: none; }
     .county-details summary svg { width: 16px; height: 16px; transition: transform 0.15s ease; }
     .county-details[open] summary svg { transform: rotate(180deg); }
@@ -681,7 +682,7 @@
       gap: 2px;
     }
     .style-btn {
-      min-height: 38px;
+      min-height: 44px;
       padding: 6px 12px;
       border-radius: var(--radius-sm);
       border: none;
@@ -953,7 +954,7 @@
       <header class="card-header">
         <div>
           <h1 class="brand-title">PlowWatch</h1>
-          <p class="brand-sub">Live winter roads for six Chicago-area counties</p>
+          <p class="brand-sub">Live winter roads for northern Illinois</p>
         </div>
         <div class="header-actions">
           <button id="btnRefresh" class="icon-btn" type="button" title="Check again now" aria-label="Check again now">
@@ -1056,7 +1057,7 @@
       </div>
 
       <footer class="card-footer">
-        <span class="footer-note">Official notices come first.</span>
+        <span class="footer-note">Check IDOT for official notices.</span>
         <button id="btnOpenDataInfo" class="text-link-btn" type="button">About the data</button>
       </footer>
     </div>
@@ -1115,7 +1116,7 @@
         <br /><br />
         <strong>Local streets</strong> show up when you zoom in. They stay gray because villages don't publish plow reports. In Chicago, streets the city plowed in the last 12 hours turn green.
         <br /><br />
-        <strong>Use this as a guide.</strong> Conditions change fast. Official IDOT, Illinois Tollway and village notices always come first.
+        <strong>Use this as a guide.</strong> Check IDOT, the Illinois Tollway and your village for official notices.
       </p>
     </div>
   </div>
@@ -1874,7 +1875,7 @@
           if (chicagoOutline) chicagoOutline.setTooltipContent(n ? 'Live city plows' : 'Live city plows · none out');
           feedStatus.chicagoPlow.state = 'live';
           feedStatus.chicagoPlow.badge = n ? `${n} out` : 'None out';
-          feedStatus.chicagoPlow.detail = `Checked ${clockTime(now)}. Truck positions from the City of Chicago, updated about every 30 seconds. Between updates, trucks glide along the street grid to their next reported spot. The suburbs, the counties and IDOT don't publish plow locations.`;
+          feedStatus.chicagoPlow.detail = `Checked ${clockTime(now)}. Truck positions from the City of Chicago, updated about every 30 seconds. Trucks move smoothly between GPS updates. The suburbs, the counties and IDOT don't publish plow locations.`;
         } catch (err) {
           status.textContent = plowsCheckedAt ? `Couldn't reach Chicago plows · showing ${clockTime(plowsCheckedAt)}` : "Couldn't reach Chicago plows · retrying";
           feedStatus.chicagoPlow.state = 'error';
@@ -2129,7 +2130,7 @@
           items.push(`
             <button type="button" class="search-item" data-hw-idx="${idx}">
               <span class="search-item-title">${escapeHtml(hw.name)}</span>
-              <span class="search-item-meta">Highway · show on map</span>
+              <span class="search-item-meta">Highway</span>
             </button>
           `);
         });
@@ -2139,7 +2140,7 @@
           items.push(`
             <button type="button" class="search-item" data-place-idx="${idx}">
               <span class="search-item-title">${escapeHtml(shortName)}</span>
-              <span class="search-item-meta">Place · show on map</span>
+              <span class="search-item-meta">Place</span>
             </button>
           `);
         });
@@ -2222,7 +2223,7 @@
         const btnRun = document.getElementById('btnRunDrive');
         btnRun.disabled = true;
         btnRun.textContent = 'Checking…';
-        showDriveMessage('Finding both places and checking the roads between them…', false);
+        showDriveMessage('Checking the roads on your route…', false);
         routeResultsEl.innerHTML = '';
         routeLayerGroup.clearLayers();
 
@@ -2340,11 +2341,11 @@
 
         // Verdict = the worst condition on the drive, in the legend's words. Little reported = say so.
         const r = v => +v.toFixed(1);
-        let badgeText = 'Mostly no reports';
+        let badgeText = 'Few reports on this route';
         let pillClass = 'pill-none';
-        if (coveredMiles >= 0.3) { badgeText = 'Covered in places'; pillClass = 'pill-heavy'; }
-        else if (mostlyMiles >= 0.3) { badgeText = 'Mostly covered in places'; pillClass = 'pill-mostly'; }
-        else if (cautionMiles >= 0.3) { badgeText = 'Partly covered in places'; pillClass = 'pill-caution'; }
+        if (coveredMiles >= 0.3) { badgeText = 'Snow-covered stretches'; pillClass = 'pill-heavy'; }
+        else if (mostlyMiles >= 0.3) { badgeText = 'Mostly covered stretches'; pillClass = 'pill-mostly'; }
+        else if (cautionMiles >= 0.3) { badgeText = 'Partly covered stretches'; pillClass = 'pill-caution'; }
         else if (clearMiles >= 0.5) { badgeText = noReportMiles > clearMiles ? 'Clear where reported' : 'Clear'; pillClass = 'pill-clear'; }
 
         return {
@@ -2461,7 +2462,7 @@
         let alt = 1;
         routeResultsEl.innerHTML = activeRoutes.map((rt, idx) => {
           const isSelected = idx === selectedRouteIdx;
-          const title = idx === 0 ? 'Fastest' : hasLessSnow(rt, fastest) ? 'Less snow' : 'Other route ' + alt++;
+          const title = idx === 0 ? 'Fastest' : hasLessSnow(rt, fastest) ? 'Less snow' : 'Alternate ' + alt++;
           const extra = idx > 0 && rt.minutes > fastest.minutes ? ` (+${rt.minutes - fastest.minutes})` : '';
           const parts = [];
           if (rt.coveredMiles) parts.push(`${rt.coveredMiles} mi covered`);
@@ -2661,10 +2662,8 @@
       document.getElementById('nwsToggleBtn').addEventListener('click', () => {
         const list = document.getElementById('nwsAlertList');
         const btn = document.getElementById('nwsToggleBtn');
-        const chev = document.getElementById('nwsChevron');
         const nowOpen = list.classList.toggle('hidden') === false;
         btn.setAttribute('aria-expanded', String(nowOpen));
-        chev.textContent = nowOpen ? '▴' : '▾';
       });
 
       // Refresh All Live Feeds
