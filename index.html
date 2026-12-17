@@ -208,11 +208,6 @@
     }
     .town-label.major { font-size: 13.5px; font-weight: 700; }
 
-    /* Subtle warm parchment tint on light gray basemap to feel editorial */
-    html[data-theme="light"] .map-warm-tiles .leaflet-tile-pane {
-      filter: sepia(0.08) saturate(0.95) brightness(1.01);
-    }
-
     /* County label tooltips */
     .county-label {
       background: transparent !important;
@@ -1295,26 +1290,9 @@
       map.createPane('routesPane');
       map.getPane('routesPane').style.zIndex = 425;
 
-      const ESRI_ATTR = 'Map &copy; Esri';
       const OSM_ATTR = '&copy; OpenStreetMap contributors';
 
       const BASEMAPS = {
-        cleanLight: L.layerGroup([
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-            attribution: ESRI_ATTR, maxZoom: 16
-          }),
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-            attribution: ESRI_ATTR, maxZoom: 16, pane: 'labelsPane'
-          })
-        ]),
-        cleanDark: L.layerGroup([
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-            attribution: ESRI_ATTR, maxZoom: 16
-          }),
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-            attribution: ESRI_ATTR, maxZoom: 16, pane: 'labelsPane'
-          })
-        ]),
         streets: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: OSM_ATTR, maxZoom: 19
         })
@@ -1405,22 +1383,9 @@
       function applyBasemap() {
         if (activeBasemapLayer) map.removeLayer(activeBasemapLayer);
         activeBasemapLayer = null;
-        const mapEl = document.getElementById('map');
         renderBaseMap();
         updateTownLabels();
-
-        if (PW && currentMapStyle !== 'streets') {
-          mapEl.classList.remove('map-warm-tiles');   // built-in map: nothing to load
-        } else if (currentMapStyle === 'streets') {
-          activeBasemapLayer = BASEMAPS.streets.addTo(map);
-          mapEl.classList.remove('map-warm-tiles');
-        } else if (currentTheme === 'dark') {
-          activeBasemapLayer = BASEMAPS.cleanDark.addTo(map);
-          mapEl.classList.remove('map-warm-tiles');
-        } else {
-          activeBasemapLayer = BASEMAPS.cleanLight.addTo(map);
-          mapEl.classList.add('map-warm-tiles');
-        }
+        if (currentMapStyle === 'streets') activeBasemapLayer = BASEMAPS.streets.addTo(map);
       }
 
       // Draw 6-County Boundaries
