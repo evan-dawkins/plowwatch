@@ -77,7 +77,7 @@
       --map-shore: #9FBACA;
       --map-road: #CDC5B4;
       --map-interstate: #B2A994;
-      --map-town-label: #6E6859;
+      --map-town-label: #5A5447;
       --plow-bg: #1F1E1B;
       --plow-fg: #FFFFFF;
       --plow-trail: #1F1E1B;
@@ -137,7 +137,7 @@
       --map-shore: #2A4252;
       --map-road: #3D3A33;
       --map-interstate: #514C43;
-      --map-town-label: #9C968A;
+      --map-town-label: #B5AFA3;
       --plow-bg: #F4F1EA;
       --plow-fg: #1C1B18;
       --plow-trail: #F4F1EA;
@@ -203,7 +203,7 @@
       white-space: nowrap;
       text-align: center;
       line-height: 1;
-      text-shadow: 0 0 3px var(--map-town), 0 0 3px var(--map-town);
+      text-shadow: 0 0 2px var(--map-land), 0 0 2px var(--map-land), 0 0 3px var(--map-land), 0 0 5px var(--map-land);
       pointer-events: none;
     }
     .town-label.major { font-size: 13.5px; font-weight: 700; }
@@ -219,13 +219,12 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: #4F4A3F;
-      text-shadow: 0 1px 3px rgba(255, 255, 255, 0.92), 0 0 8px rgba(250, 249, 245, 0.9);
+      text-shadow: 0 0 2px var(--map-land), 0 0 2px var(--map-land), 0 0 3px var(--map-land), 0 0 6px var(--map-land);
       pointer-events: none;
     }
 
     html[data-theme="dark"] .county-label {
-      color: rgba(226, 222, 212, 0.62);
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      color: #A8A296;
     }
 
     /* Leaflet controls polished to match warm theme */
@@ -892,7 +891,7 @@
     #weatherFx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 450; }
 
     /* Live plows: full truck icons up close, small dots when zoomed out so the city doesn't turn into one blob */
-    .plows-small .plow-marker span { width: 9px !important; height: 9px !important; margin: 8.5px; box-shadow: none; }
+    .plows-small .plow-marker span { width: 10px !important; height: 10px !important; margin: 8px; box-shadow: 0 0 0 2px var(--plow-fg); }
     .plows-small .plow-marker svg { display: none; }
 
     /* =====================================================================
@@ -1328,10 +1327,13 @@
         center: COUNTY_VIEWS.all.center,
         zoom: COUNTY_VIEWS.all.zoom,
         zoomControl: false,
+        zoomSnap: 0.25,   // lets the six counties fill the screen instead of jumping a whole zoom level out
         ...(prefersReducedMotion() ? { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false } : {})
       });
 
       L.control.zoom({ position: 'topright' }).addTo(map);
+      map.attributionControl.setPrefix(false);
+      map.attributionControl.addAttribution('Base map: US Census Bureau');
 
       map.createPane('labelsPane');
       map.getPane('labelsPane').style.zIndex = 430;
@@ -1377,11 +1379,16 @@
           const big = p.rings.reduce((m, r) => (ringArea(r) > ringArea(m) ? r : m), p.rings[0]);
           const c = L.polygon(big).getBounds().getCenter();
           return { name: p.name, area: p.rings.reduce((t, r) => t + ringArea(r), 0), at: [c.lat, c.lng] };
-        }).sort((a, b) => b.area - a.area);
+        });
+        // Shown first: the towns people look for. Land area alone put Barrington Hills ahead of St. Charles.
+        const MAJOR = ['Chicago', 'Rockford', 'Aurora', 'Elgin', 'Naperville', 'Joliet', 'Waukegan', 'Schaumburg', 'DeKalb', 'Wheaton', 'St. Charles', 'Huntley', 'Crystal Lake', 'Woodstock', 'Belvidere', 'Evanston'];
+        const SECOND = ['Geneva', 'Batavia', 'McHenry', 'Sycamore', 'Arlington Heights', 'Downers Grove', 'Oak Park', 'Algonquin', 'Carpentersville', 'Bolingbrook', 'Orland Park', 'Des Plaines', 'Palatine', 'South Elgin'];
+        const rank = t => MAJOR.includes(t.name) ? -2000 + MAJOR.indexOf(t.name) : SECOND.includes(t.name) ? -1000 + SECOND.indexOf(t.name) : -t.area;
+        towns.sort((a, b) => rank(a) - rank(b));
         // Bigger towns first; a name is skipped if it would sit on top of one already placed at that zoom.
         const placed = [];
         towns.forEach((t, i) => {
-          const tier = i < 14 ? 0 : i < 60 ? 1 : 2;
+          const tier = MAJOR.includes(t.name) ? 0 : (SECOND.includes(t.name) || i < 60) ? 1 : 2;
           const z = TOWN_LABEL_ZOOM[tier];
           const pt = map.project(t.at, z);
           if (placed.some(q => Math.abs(map.project(q, z).x - pt.x) < 90 && Math.abs(map.project(q, z).y - pt.y) < 22)) return;
@@ -1481,10 +1488,30 @@
             interactive: false
           }).addTo(countyLayerGroup);
 
-          L.tooltip({ permanent: true, direction: 'center', className: 'county-label', interactive: false })
+          L.tooltip({ permanent: true, direction: 'center', className: 'county-label', interactive: false, opacity: 1 })
             .setLatLng(c.center).setContent(c.name).addTo(countyLayerGroup);
         });
+        requestAnimationFrame(fitCountyLabels);
       }
+      // Hide county names cut off at the edge or sitting on another county name, then town names sitting on a county name.
+      function fitCountyLabels() {
+        const box = map.getContainer().getBoundingClientRect();
+        const hit = (a, b) => a.left < b.right + 6 && b.left < a.right + 6 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
+        const shown = [];
+        document.querySelectorAll('.county-label').forEach(el => {
+          el.style.visibility = '';
+          const r = el.getBoundingClientRect();
+          const hide = r.left < box.left + 4 || r.right > box.right - 4 || shown.some(q => hit(q, r));
+          el.style.visibility = hide ? 'hidden' : '';
+          if (!hide) shown.push(r);
+        });
+        document.querySelectorAll('.town-label').forEach(el => {
+          el.style.visibility = '';
+          const r = el.getBoundingClientRect();
+          el.style.visibility = shown.some(q => hit(q, r)) ? 'hidden' : '';
+        });
+      }
+      map.on('moveend zoomend', () => requestAnimationFrame(fitCountyLabels));
       renderCounties();
       applyBasemap();
 
@@ -1994,6 +2021,10 @@
       }
 
       // LIVE 4: Local streets from OpenStreetMap (zoom 14+). No village publishes plow data, so they stay gray.
+      let hintSeen = false, hintTimer = 0;
+      try { hintSeen = localStorage.getItem('plowwatch_hint_seen') === '1'; } catch (e) {}
+      function markHintSeen() { hintSeen = true; try { localStorage.setItem('plowwatch_hint_seen', '1'); } catch (e) {} }
+      if (!hintSeen) setTimeout(() => { markHintSeen(); if (map.getZoom() < 14) document.getElementById('zoomHint').classList.add('hidden'); }, 10000);
       function scheduleLocalStreetsUpdate() {
         const showLocal = document.getElementById('toggleLocalStreets').checked;
         const zoom = map.getZoom();
@@ -2016,7 +2047,7 @@
           plowedLayer.clearLayers();
           lastLocalFetchKey = null;
           hint.textContent = 'Zoom in to see local streets';
-          hint.classList.remove('hidden');
+          hint.classList.toggle('hidden', hintSeen);
           feedStatus.streets.state = 'idle';
           feedStatus.streets.badge = 'Zoom in to load';
           feedStatus.streets.detail = 'Zoom in on a town to load its streets from OpenStreetMap.';
@@ -2114,7 +2145,10 @@
           drawn++;
         });
 
-        hint.textContent = `${drawn} local streets. No plow reports.`;
+        hint.textContent = currentMapStyle === 'streets' ? `${drawn} local streets. No plow reports.` : `${drawn} local streets. No plow reports. Use Street map for street names.`;
+        markHintSeen();
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => hint.classList.add('hidden'), 6000);
         feedStatus.streets.state = 'live';
         feedStatus.streets.badge = `${drawn} streets`;
         feedStatus.streets.detail = `${drawn} streets in view, from OpenStreetMap. Villages don't publish plow reports, so they stay gray.`;
@@ -2541,10 +2575,9 @@
           if (idx === selectedRouteIdx) return;
           const altLine = L.polyline(rt.coords, {
             pane: 'routesPane',
-            color: getCssColor('--route-alt'),
-            weight: 5,
-            opacity: 0.65,
-            dashArray: '8, 8'
+            color: getCssColor('--route-primary'),
+            weight: 4,
+            opacity: 0.45
           });
           altLine.on('click', () => {
             selectedRouteIdx = idx;
@@ -2786,6 +2819,12 @@
       // My location: asked once on open (opens the map there if it's inside the six counties), and on the button.
       const btnLocate = document.getElementById('btnLocate');
       let locationDot = null;
+      // The six counties themselves, not the wider data box around them
+      const SIX_COUNTIES = PW ? L.latLngBounds(PW.counties.flatMap(c => c.rings.flat())) : L.latLngBounds([[REGION_BOUNDS.minLat, REGION_BOUNDS.minLng], [REGION_BOUNDS.maxLat, REGION_BOUNDS.maxLng]]);
+      function fitRegion() {
+        map.fitBounds(SIX_COUNTIES, { ...mapPadding(), animate: false });
+      }
+
       function showMyLocation(fromButton) {
         if (!navigator.geolocation) return;
         navigator.geolocation.getCurrentPosition(pos => {
@@ -2831,6 +2870,7 @@
       document.querySelectorAll('[data-county]').forEach(btn => {
         btn.addEventListener('click', () => {
           const c = btn.dataset.county;
+          if (c === 'all') { document.querySelectorAll('[data-county]').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); }); fitRegion(); return; }
           const view = COUNTY_VIEWS[c];
           if (!view) return;
           document.querySelectorAll('[data-county]').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
@@ -2898,7 +2938,7 @@
 
       function wxSpawn(kind, w, h, anywhere) {
         const rain = kind === 'rain' || (kind === 'mix' && Math.random() < 0.5);
-        return { rain, x: Math.random() * (w + 80) - 40, y: anywhere ? Math.random() * h : -20, v: rain ? 520 + Math.random() * 200 : 35 + Math.random() * 40, r: rain ? 9 + Math.random() * 8 : 1.2 + Math.random() * 1.8, ph: Math.random() * 6.28 };
+        return { rain, x: Math.random() * (w + 80) - 40, y: anywhere ? Math.random() * h : -20, v: rain ? 520 + Math.random() * 200 : 35 + Math.random() * 40, r: rain ? 9 + Math.random() * 8 : 1 + Math.random() * 1.3, ph: Math.random() * 6.28 };
       }
       function wxFrame(t) {
         const w = wxCanvas.width = innerWidth, h = wxCanvas.height = innerHeight, dt = Math.min(0.05, (t - wxLast) / 1000 || 0.016);
@@ -2914,8 +2954,7 @@
             wxCtx.beginPath(); wxCtx.moveTo(q.x, q.y); wxCtx.lineTo(q.x - q.r * 0.14, q.y - q.r); wxCtx.stroke();
           } else {
             wxCtx.beginPath(); wxCtx.arc(q.x, q.y, q.r, 0, 6.283);
-            wxCtx.fillStyle = 'rgba(255,255,255,0.9)'; wxCtx.fill();
-            if (!dark) { wxCtx.strokeStyle = 'rgba(80,110,140,0.35)'; wxCtx.lineWidth = 0.8; wxCtx.stroke(); }
+            wxCtx.fillStyle = dark ? 'rgba(235,240,248,0.55)' : 'rgba(84,104,132,0.5)'; wxCtx.fill();
           }
         }
         wxRaf = requestAnimationFrame(wxFrame);
@@ -2975,7 +3014,9 @@
       refreshAll();
       fetchPlows();
       wxIfDue();
-      showMyLocation(false);
+      fitRegion();
+      // Only use location if this site already has permission; asking happens when Show my location is tapped.
+      if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') showMyLocation(false); }).catch(() => {});
       scheduleLocalStreetsUpdate();
     }
   </script>
