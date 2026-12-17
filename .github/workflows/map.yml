@@ -4,7 +4,7 @@ name: Build base map
 on:
   workflow_dispatch:
   push:
-    paths: ["tools/build_map.py", ".github/workflows/map.yml"]
+    paths: ["tools/build_map.py", "tools/build.py", ".github/workflows/map.yml"]
 permissions:
   contents: write
 jobs:
@@ -20,9 +20,11 @@ jobs:
         run: |
           mkdir -p data
           python tools/build_map.py 2> err.txt || { echo "::error::$(tail -c 1500 err.txt | tr '\n' ' ')"; exit 1; }
+      - name: Put the map into index.html
+        run: python tools/build.py
       - name: Save it if it changed
         run: |
-          git add data/map.json
+          git add data/map.json index.html
           if git diff --cached --quiet; then echo "Map unchanged."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
