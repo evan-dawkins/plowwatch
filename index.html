@@ -1843,6 +1843,9 @@
           .replace(/^US (Hwy|Rte) /, 'US-').replace(/ (Con|W|E|N|S)$/, '');
       }
 
+      // Lines are only ~5px wide; a 12px tap zone makes them easy to hit away from the dense city grid, and on phones.
+      const idotRenderer = L.canvas({ pane: 'highwaysPane', tolerance: 12 });
+
       function renderIdotHighways() {
         idotLayerGroup.clearLayers();
         selectedHighwayLayer = null;
@@ -1852,7 +1855,7 @@
           const isNoReport = hw.classification.key === 'none';
 
           const poly = L.polyline(hw.lines, {
-            pane: 'highwaysPane',
+            renderer: idotRenderer,
             color,
             weight: isNoReport ? 4 : 5.5,
             opacity: isNoReport ? 0.72 : 0.92,
