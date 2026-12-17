@@ -26,7 +26,7 @@
       --bg-subtle: #F3F0E8;
       --bg-hover: #ECE8DD;
       --border: #E4DFD3;
-      --border-strong: #CFC8B8;
+      --border-strong: #8C8577;
 
       --text-primary: #1F1E1B;
       --text-secondary: #57534A;
@@ -41,7 +41,7 @@
       --road-clear-bg: #E7F6EE;
       --road-clear-text: #135D3B;
 
-      --road-caution: #A87C00;
+      --road-caution: #946E00;
       --road-caution-bg: #FEF6C7;
       --road-caution-text: #7A5A00;
 
@@ -53,7 +53,7 @@
       --road-heavy-bg: #FEE2E2;
       --road-heavy-text: #991B1B;
 
-      --road-none: #8A8478;
+      --road-none: #7A7468;
       --road-none-bg: #F1EFE9;
       --road-none-text: #4B473F;
 
@@ -92,7 +92,7 @@
       --bg-subtle: #302D28;
       --bg-hover: #3B3731;
       --border: #3E3A33;
-      --border-strong: #575148;
+      --border-strong: #807868;
 
       --text-primary: #F4F1EA;
       --text-secondary: #CBC6BA;
@@ -247,9 +247,9 @@
       background: var(--bg-card) !important;
       color: var(--text-primary) !important;
       border-bottom: 1px solid var(--border) !important;
-      width: 38px !important;
-      height: 38px !important;
-      line-height: 38px !important;
+      width: 44px !important;
+      height: 44px !important;
+      line-height: 44px !important;
       font-size: 20px !important;
       font-weight: 500;
     }
@@ -318,10 +318,23 @@
     }
 
     .sheet-handle { display: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .skip-link { position: fixed; top: 8px; left: 8px; z-index: 1000; padding: 10px 16px; border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-text); font-weight: 700; transform: translateY(-200%); }
+    .skip-link:focus { transform: none; }
+    .leaflet-container:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+    .text-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .text-input[aria-invalid="true"] { border-color: var(--road-heavy); }
+    .road-list { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+    .road-list h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+    .road-list ul { margin: 0; padding: 0; list-style: none; }
+    .road-list ul li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+    .road-list ul li span:last-child { font-weight: 600; white-space: nowrap; }
+    .road-list-time { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); }
 
     .card-header {
       padding: 14px 14px 10px 18px;
       display: flex;
+      flex-wrap: wrap;
       align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
@@ -342,7 +355,8 @@
       color: var(--text-muted);
       text-wrap: balance;
     }
-    .header-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .header-actions { display: flex; gap: 4px; flex-shrink: 0; margin-left: auto; }
+    .card-header > div:first-child { flex: 1 1 150px; min-width: 0; }
 
     .icon-btn {
       width: 44px;
@@ -491,7 +505,7 @@
     }
     .route-card:hover { background: var(--bg-subtle); }
     .route-card.selected { border-color: var(--route-primary); box-shadow: inset 0 0 0 1px var(--route-primary); background: var(--bg-card); }
-    .route-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .route-card-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
     .route-card-name { font-size: 15px; font-weight: 700; }
     .route-card-time { font-size: 17px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .route-card-stats { font-size: 14px; color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -571,7 +585,7 @@
     .route-worst { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--text-primary); text-align: left; }
     .route-note { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
     .drive-form .only-results, .drive-summary { display: none; }
-    .drive-form.has-results .only-results { display: inline-flex; align-items: center; }
+    .drive-form.has-results .only-results { display: inline-flex; align-items: center; min-width: 44px; justify-content: center; }
     .drive-form.has-results .drive-summary { display: block; margin: 0; font-size: 15px; font-weight: 700; }
     .drive-form.has-results .field-group, .drive-form.has-results #btnRunDrive, .drive-form.has-results .swap-row { display: none; }
     .swap-row { display: flex; justify-content: flex-end; margin: -6px 0; }
@@ -669,7 +683,7 @@
       position: fixed;
       top: 16px;
       right: 70px;
-      z-index: 480;
+      z-index: 505;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
@@ -677,7 +691,7 @@
       max-width: calc(100vw - 490px);
       pointer-events: none;
     }
-    .map-controls-row { display: flex; gap: 8px; pointer-events: auto; }
+    .map-controls-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; pointer-events: auto; }
     .map-style-switch {
       display: inline-flex;
       background: var(--bg-card);
@@ -835,6 +849,9 @@
     .source-row-desc { font-size: 14px; color: var(--text-secondary); margin: 0; }
     .source-badge { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 6px; white-space: nowrap; }
     .external-link-btn {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
       margin-top: 4px;
       width: fit-content;
       color: var(--accent);
@@ -888,13 +905,14 @@
         bottom: 0;
         width: 100%;
         max-width: none;
-        max-height: 78vh;
+        max-height: min(78vh, calc(100dvh - 160px));   /* never under the map controls and weather alert */
       }
       .main-card { border-radius: 18px 18px 0 0; border-bottom: none; }
       .sheet-handle {
         display: block;
         width: 100%;
-        height: 22px;
+        height: 30px;
+        margin-bottom: -8px;
         border: none;
         background: transparent;
         cursor: pointer;
@@ -953,15 +971,16 @@
 </head>
 <body>
 
+  <a class="skip-link" href="#panelShell">Skip to road conditions</a>
   <canvas id="weatherFx" aria-hidden="true"></canvas>
-  <div id="map" role="application" aria-label="Map of winter road conditions in Boone, McHenry, DeKalb, Kane, DuPage and Cook counties"></div>
+  <div id="map" role="region" aria-label="Map of winter road conditions in Boone, McHenry, DeKalb, Kane, DuPage and Cook counties"></div>
 
   <button id="btnReopenPanel" class="reopen-btn hidden" type="button">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
     <span>Show panel</span>
   </button>
 
-  <aside id="panelShell" class="panel-shell" aria-label="PlowWatch">
+  <main id="panelShell" class="panel-shell" aria-label="PlowWatch" tabindex="-1">
     <div class="main-card">
       <button id="btnSheetHandle" class="sheet-handle" type="button" aria-label="Show more" aria-expanded="false"></button>
 
@@ -994,7 +1013,8 @@
       </header>
 
       <div class="card-body">
-        <section class="status-block" role="status" aria-live="polite">
+        <p id="srAnnounce" class="sr-only" aria-live="polite"></p>
+        <section class="status-block" aria-label="Current conditions">
           <p class="live-meta"><span id="mainStatusDot" class="status-dot loading"></span><span id="mainStatusTime">Checking</span></p>
           <p id="mainStatusText" class="live-strip-text">Checking road reports…</p>
           <p id="plowStatus" class="plow-status">Checking Chicago plows…</p>
@@ -1015,19 +1035,19 @@
             <span>Check my drive</span>
           </button>
 
-          <form id="driveForm" class="drive-form hidden">
+          <form id="driveForm" class="drive-form hidden" novalidate>
             <div class="field-group">
               <label for="driveFrom" class="field-label">From</label>
-              <input id="driveFrom" class="text-input" type="text" autocomplete="street-address" placeholder="Address or town" required />
+              <input id="driveFrom" class="text-input" type="text" autocomplete="street-address" placeholder="Address or town" required aria-describedby="driveStatusMsg" />
             </div>
             <div class="swap-row">
               <button id="btnSwapDrive" class="text-link-btn" type="button" aria-label="Swap From and To">⇅ Swap</button>
             </div>
             <div class="field-group">
               <label for="driveTo" class="field-label">To</label>
-              <input id="driveTo" class="text-input" type="text" autocomplete="off" placeholder="Work, school, or anywhere" required />
+              <input id="driveTo" class="text-input" type="text" autocomplete="off" placeholder="Work, school, or anywhere" required aria-describedby="driveStatusMsg" />
             </div>
-            <p id="driveSummary" class="drive-summary"></p>
+            <p id="driveSummary" class="drive-summary" tabindex="-1"></p>
             <div class="drive-btn-row">
               <button id="btnEditDrive" class="text-link-btn only-results" type="button">Edit</button>
               <button id="btnRunDrive" class="btn-primary" type="submit">Check roads</button>
@@ -1048,7 +1068,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
               </button>
             </div>
-            <div id="searchDropdown" class="search-dropdown hidden" role="listbox"></div>
+            <div id="searchDropdown" class="search-dropdown hidden" aria-label="Search results"></div>
           </div>
 
           <div>
@@ -1063,17 +1083,24 @@
           </div>
 
           <details class="county-details">
+            <summary>Road list
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div id="roadList"><p class="road-list-time">Checking road reports…</p></div>
+          </details>
+
+          <details class="county-details">
             <summary>Jump to a county
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </summary>
             <div class="county-grid" role="group" aria-label="Counties">
-              <button class="chip-btn active" type="button" data-county="all">All</button>
-              <button class="chip-btn" type="button" data-county="boone">Boone</button>
-              <button class="chip-btn" type="button" data-county="mchenry">McHenry</button>
-              <button class="chip-btn" type="button" data-county="dekalb">DeKalb</button>
-              <button class="chip-btn" type="button" data-county="kane">Kane</button>
-              <button class="chip-btn" type="button" data-county="dupage">DuPage</button>
-              <button class="chip-btn" type="button" data-county="cook">Cook</button>
+              <button class="chip-btn active" type="button" data-county="all" aria-pressed="true">All</button>
+              <button class="chip-btn" type="button" data-county="boone" aria-pressed="false">Boone</button>
+              <button class="chip-btn" type="button" data-county="mchenry" aria-pressed="false">McHenry</button>
+              <button class="chip-btn" type="button" data-county="dekalb" aria-pressed="false">DeKalb</button>
+              <button class="chip-btn" type="button" data-county="kane" aria-pressed="false">Kane</button>
+              <button class="chip-btn" type="button" data-county="dupage" aria-pressed="false">DuPage</button>
+              <button class="chip-btn" type="button" data-county="cook" aria-pressed="false">Cook</button>
             </div>
           </details>
 
@@ -1089,7 +1116,7 @@
         <button id="btnOpenDataInfo" class="text-link-btn" type="button">About the data</button>
       </footer>
     </div>
-  </aside>
+  </main>
 
   <div class="top-right-stack">
     <div class="map-controls-row">
@@ -1119,7 +1146,7 @@
   <section id="roadDetailCard" class="road-detail-card hidden" aria-label="Selected road">
     <div class="road-detail-top">
       <div>
-        <h3 id="detailRoadName" class="road-detail-title">Road</h3>
+        <h2 id="detailRoadName" class="road-detail-title">Road</h2>
         <p id="detailRoadCounty" class="road-detail-sub">County</p>
       </div>
       <button id="btnCloseDetail" class="icon-btn" type="button" aria-label="Close">
@@ -1286,10 +1313,12 @@
       // =====================================================================
       // 3. MAP INITIALIZATION & BASEMAPS
       // =====================================================================
+      const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const map = L.map('map', {
         center: COUNTY_VIEWS.all.center,
         zoom: COUNTY_VIEWS.all.zoom,
-        zoomControl: false
+        zoomControl: false,
+        ...(prefersReducedMotion() ? { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false } : {})
       });
 
       L.control.zoom({ position: 'topright' }).addTo(map);
@@ -1442,9 +1471,8 @@
             interactive: false
           }).addTo(countyLayerGroup);
 
-          L.marker(c.center, { interactive: false, opacity: 0 })
-            .bindTooltip(c.name, { permanent: true, direction: 'center', className: 'county-label' })
-            .addTo(countyLayerGroup);
+          L.tooltip({ permanent: true, direction: 'center', className: 'county-label', interactive: false })
+            .setLatLng(c.center).setContent(c.name).addTo(countyLayerGroup);
         });
       }
       renderCounties();
@@ -1556,6 +1584,7 @@
           if (!filtered.length) throw new Error('IDOT sent no areas for these counties');
 
           idotHighways = filtered;
+          renderRoadList();
           idotCheckedAt = Date.now();
           renderIdotHighways();
 
@@ -1653,7 +1682,7 @@
             renderer: idotRenderer,
             color,
             weight: isNoReport ? 4 : 5.5,
-            opacity: isNoReport ? 0.72 : 0.92,
+            opacity: isNoReport ? 1 : 0.92,
             dashArray: isNoReport ? '7, 7' : null,
             lineCap: 'round',
             lineJoin: 'round'
@@ -1801,7 +1830,7 @@
       }
 
       function glideFraction(p, now) {
-        return p.path.length < 2 ? 1 : Math.min(1, (now - p.start) / PLOW_MS);
+        return p.path.length < 2 || prefersReducedMotion() ? 1 : Math.min(1, (now - p.start) / PLOW_MS);
       }
 
       function drawPlow(p, now) {
@@ -1841,6 +1870,7 @@
             marker: L.marker(ll, {
               icon: L.divIcon({ className: 'plow-marker', iconSize: [26, 26], iconAnchor: [13, 13], html: '<span>' + PLOW_SVG + '</span>' }),
               title: 'City plow ' + name,
+              keyboard: false,
               riseOnHover: true
             }).addTo(chicagoPlowLayer)
           };
@@ -2098,10 +2128,24 @@
       });
 
       searchBox.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { searchDropdown.classList.add('hidden'); return; }
+        if (e.key === 'ArrowDown') {
+          const first = searchDropdown.querySelector('button');
+          if (first && !searchDropdown.classList.contains('hidden')) { e.preventDefault(); first.focus(); }
+          return;
+        }
         if (e.key === 'Enter') {
           e.preventDefault();
           if (searchBox.value.trim().length >= 2) fetchPlaceSuggestions(searchBox.value.trim());
         }
+      });
+
+      searchDropdown.addEventListener('keydown', (e) => {
+        const items = [...searchDropdown.querySelectorAll('button')];
+        const i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown' && i < items.length - 1) { e.preventDefault(); items[i + 1].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); (i > 0 ? items[i - 1] : searchBox).focus(); }
+        else if (e.key === 'Escape') { searchDropdown.classList.add('hidden'); searchBox.focus(); }
       });
 
       btnClearSearch.addEventListener('click', () => {
@@ -2169,7 +2213,7 @@
             btn.addEventListener('click', () => {
               const hw = hwMatches[Number(btn.dataset.hwIdx)];
               searchDropdown.classList.add('hidden');
-              if (isPhone()) document.body.classList.remove('sheet-open');
+              if (isPhone()) setSheet(false);
               if (hw && hw.bounds) requestAnimationFrame(() => map.fitBounds(hw.bounds, { ...mapPadding(), maxZoom: 12 }));
             });
           });
@@ -2197,7 +2241,7 @@
         }).bindTooltip(escapeHtml(shortName), { permanent: false, className: 'road-tooltip' }).addTo(searchPinLayer);
 
         searchDropdown.classList.add('hidden');
-        if (isPhone()) document.body.classList.remove('sheet-open');
+        if (isPhone()) setSheet(false);
         requestAnimationFrame(() => map.fitBounds(L.latLng(lat, lon).toBounds(1200), { ...mapPadding(), maxZoom: 14 }));
       }
 
@@ -2245,9 +2289,17 @@
 
       driveForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const fromText = document.getElementById('driveFrom').value.trim();
-        const toText = document.getElementById('driveTo').value.trim();
-        if (!fromText || !toText) return;
+        const fromEl = document.getElementById('driveFrom'), toEl = document.getElementById('driveTo');
+        const fromText = fromEl.value.trim();
+        const toText = toEl.value.trim();
+        [fromEl, toEl].forEach(el => el.removeAttribute('aria-invalid'));
+        if (!fromText || !toText) {
+          const el = !fromText ? fromEl : toEl;
+          el.setAttribute('aria-invalid', 'true');
+          showDriveMessage(!fromText ? 'Enter where you\u2019re starting.' : 'Enter where you\u2019re going.', true);
+          el.focus();
+          return;
+        }
 
         // Without road reports the answer would look like "no reports" instead of "unknown", so don't guess.
         if (!idotHighways.length) {
@@ -2267,6 +2319,8 @@
             geocodeAddress(toText)
           ]);
 
+          if (!startPt) fromEl.setAttribute('aria-invalid', 'true');
+          if (!endPt && startPt) toEl.setAttribute('aria-invalid', 'true');
           if (!startPt) throw userError(`PlowWatch couldn\u2019t find \u201c${fromText}\u201d. Check the spelling or add the town.`);
           if (!endPt) throw userError(`PlowWatch couldn\u2019t find \u201c${toText}\u201d. Check the spelling or add the town.`);
 
@@ -2303,11 +2357,15 @@
           document.getElementById('driveSummary').textContent = `${startPt.short} to ${endPt.short}`;
           driveForm.classList.add('has-results');
           document.body.classList.add('has-drive');
-          if (isPhone()) document.body.classList.remove('sheet-open');   // short peek: verdict on top, route visible above
+          if (isPhone()) setSheet(false);   // short peek: verdict on top, route visible above
           drawRoutesOnMap();
           renderRouteCards();
+          const best = activeRoutes[selectedRouteIdx];
+          announce(`${activeRoutes.length === 1 ? 'One route' : activeRoutes.length + ' routes'} found. ${best.minutes} minutes in normal traffic. ${best.worstLine || best.badgeText}.`);
+          document.getElementById('driveSummary').focus({ preventScroll: true });
         } catch (err) {
           showDriveMessage(err.userMessage || 'PlowWatch couldn\u2019t reach the map service. Check your connection and try again.', true);
+          (document.querySelector('#driveForm [aria-invalid="true"]') || document.getElementById('btnRunDrive')).focus();
         } finally {
           btnRun.disabled = false;
           btnRun.textContent = 'Check roads';
@@ -2318,6 +2376,7 @@
 
       function showDriveMessage(text, isError) {
         driveStatusMsg.textContent = text;
+        driveStatusMsg.setAttribute('role', isError ? 'alert' : 'status');
         driveStatusMsg.classList.toggle('error', !!isError);
         driveStatusMsg.classList.remove('hidden');
       }
@@ -2572,11 +2631,20 @@
         meta.textContent = info.meta || '';
         quote.classList.toggle('hidden', !info.officialQuote);
         meta.classList.toggle('hidden', !info.meta);
-        document.getElementById('roadDetailCard').classList.remove('hidden');
+        const card = document.getElementById('roadDetailCard');
+        if (card.classList.contains('hidden')) cardOpener = document.activeElement;
+        card.classList.remove('hidden');
+        document.getElementById('btnCloseDetail').focus({ preventScroll: true });
       }
 
-      document.getElementById('btnCloseDetail').addEventListener('click', () => {
+      let cardOpener = null;
+      function closeRoadCard() {
         document.getElementById('roadDetailCard').classList.add('hidden');
+        const back = cardOpener && cardOpener !== document.body && document.contains(cardOpener) ? cardOpener : document.getElementById('map');
+        back.focus({ preventScroll: true });
+      }
+      document.getElementById('btnCloseDetail').addEventListener('click', () => {
+        closeRoadCard();
         if (selectedHighwayLayer) {
           selectedHighwayLayer.setStyle({ weight: selectedHighwayLayer._baseWeight || 5.5 });
           selectedHighwayLayer = null;
@@ -2588,10 +2656,33 @@
       });
 
       // meta: the small line about the feed itself ("Live · Checked 6:02 AM"); text: what the roads are like
+      function announce(msg) {
+        const el = document.getElementById('srAnnounce');
+        el.textContent = '';
+        setTimeout(() => { el.textContent = msg; }, 50);   // re-set so the same words are read again when they matter
+      }
+
+      // The same conditions as the map, as text: for screen readers, color-blind readers, and anyone scanning
+      function renderRoadList() {
+        const byCounty = {};
+        idotHighways.forEach(hw => {
+          const c = (byCounty[hw.county] = byCounty[hw.county] || {});
+          if (!c[hw.name] || hw.classification.severity > c[hw.name].severity) c[hw.name] = hw.classification;
+        });
+        const order = ['Boone', 'McHenry', 'DeKalb', 'Kane', 'DuPage', 'Cook'];
+        const html = Object.keys(byCounty).sort((a, b) => order.indexOf(a.replace(' County', '')) - order.indexOf(b.replace(' County', ''))).map(county => {
+          const rows = Object.entries(byCounty[county]).sort((a, b) => b[1].severity - a[1].severity || a[0].localeCompare(b[0]));
+          return `<li><h3>${escapeHtml(county)}</h3><ul>${rows.map(([name, cl]) => `<li><span>${escapeHtml(name)}</span><span>${escapeHtml(cl.label)}</span></li>`).join('')}</ul></li>`;
+        }).join('');
+        document.getElementById('roadList').innerHTML = `<ul class="road-list">${html}</ul><p class="road-list-time">Highway reports checked at ${clockTime(idotCheckedAt || Date.now())}.</p>`;
+      }
+
       function setMainStatus(state, text, meta) {
         document.getElementById('btnRetry').classList.toggle('hidden', state !== 'error');
         document.getElementById('mainStatusDot').className = 'status-dot ' + state;
-        document.getElementById('mainStatusText').textContent = text;
+        const head = document.getElementById('mainStatusText');
+        if (head.textContent !== text && state !== 'loading') announce(text);
+        head.textContent = text;
         document.getElementById('mainStatusTime').textContent = state === 'live' ? 'Live · ' + meta : (meta || 'Checking');
       }
 
@@ -2618,25 +2709,42 @@
 
       // Data Info Modal Open/Close
       const dataModal = document.getElementById('dataModal');
-      document.getElementById('btnOpenDataInfo').addEventListener('click', () => {
+      let modalOpener = null;
+      const pageParts = () => [...document.body.children].filter(el => el !== dataModal && el.tagName !== 'SCRIPT');
+      function openModal() {
         renderDataInfoModal();
+        modalOpener = document.activeElement;
         dataModal.classList.remove('hidden');
-      });
-      document.getElementById('btnCloseModal').addEventListener('click', () => dataModal.classList.add('hidden'));
-      dataModal.addEventListener('click', (e) => {
-        if (e.target === dataModal) dataModal.classList.add('hidden');
-      });
+        pageParts().forEach(el => el.inert = true);
+        document.getElementById('btnCloseModal').focus();
+      }
+      function closeModal() {
+        if (dataModal.classList.contains('hidden')) return;
+        dataModal.classList.add('hidden');
+        pageParts().forEach(el => el.inert = false);
+        if (modalOpener && modalOpener.focus) modalOpener.focus();
+      }
+      document.getElementById('btnOpenDataInfo').addEventListener('click', openModal);
+      document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+      dataModal.addEventListener('click', (e) => { if (e.target === dataModal) closeModal(); });
 
       // Collapse / Reopen Main Panel
       const panelShell = document.getElementById('panelShell');
       const btnReopenPanel = document.getElementById('btnReopenPanel');
       const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
       const btnSheetHandle = document.getElementById('btnSheetHandle');
-      function toggleSheet() {
-        const open = document.body.classList.toggle('sheet-open');
+      function setSheet(open) {
+        document.body.classList.toggle('sheet-open', open);
+        const label = open ? 'Show less' : 'Show more';
         btnSheetHandle.setAttribute('aria-expanded', String(open));
-        btnSheetHandle.setAttribute('aria-label', open ? 'Show less' : 'Show more');
+        btnSheetHandle.setAttribute('aria-label', label);
+        if (isPhone()) {
+          const c = document.getElementById('btnCollapse');
+          c.setAttribute('aria-expanded', String(open)); c.setAttribute('aria-label', label); c.title = label;
+        }
       }
+      function toggleSheet() { setSheet(!document.body.classList.contains('sheet-open')); }
+      setSheet(false);
       btnSheetHandle.addEventListener('click', toggleSheet);
       document.getElementById('btnCollapse').addEventListener('click', () => {
         if (isPhone()) { toggleSheet(); return; }
@@ -2700,7 +2808,7 @@
       document.querySelectorAll('[data-mapstyle]').forEach(btn => {
         btn.addEventListener('click', () => {
           currentMapStyle = btn.dataset.mapstyle;
-          document.querySelectorAll('[data-mapstyle]').forEach(b => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('[data-mapstyle]').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
           applyBasemap();
         });
       });
@@ -2711,8 +2819,9 @@
           const c = btn.dataset.county;
           const view = COUNTY_VIEWS[c];
           if (!view) return;
-          document.querySelectorAll('[data-county]').forEach(b => b.classList.toggle('active', b === btn));
-          map.flyTo(view.center, view.zoom, { duration: 0.7 });
+          document.querySelectorAll('[data-county]').forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+          if (prefersReducedMotion()) map.setView(view.center, view.zoom, { animate: false });
+          else map.flyTo(view.center, view.zoom, { duration: 0.7 });
         });
       });
 
@@ -2800,7 +2909,7 @@
       function applyWeather() {
         cancelAnimationFrame(wxRaf); wxRaf = 0;
         wxCtx.clearRect(0, 0, wxCanvas.width, wxCanvas.height);
-        wxBtn.classList.toggle('hidden', !wx);
+        wxBtn.classList.toggle('hidden', !wx || reduceMotion.matches);
         wxBtn.classList.toggle('on', wxOn); wxBtn.setAttribute('aria-pressed', String(wxOn));
         if (!wx || !wxOn || reduceMotion.matches || document.hidden) return;
         const n = Math.min(150, wx.level * 50);
@@ -2836,8 +2945,8 @@
       // Escape key closes open modal or road card
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          dataModal.classList.add('hidden');
-          document.getElementById('roadDetailCard').classList.add('hidden');
+          if (!dataModal.classList.contains('hidden')) closeModal();
+          else if (!document.getElementById('roadDetailCard').classList.contains('hidden')) closeRoadCard();
         }
       });
 
