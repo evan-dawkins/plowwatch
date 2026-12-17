@@ -27,7 +27,7 @@ COAST = f"{BASE}/COASTLINE/tl_{YEAR}_us_coastline.zip"
 S, N, W, E = 41.45, 42.56, -89.05, -87.45   # matches REGION_BOUNDS in index.html
 OPEN_LAKE = (-87.55, 41.90)                 # a point offshore from downtown: certainly lake
 COUNTIES = {"Boone", "McHenry", "DeKalb", "Kane", "DuPage", "Cook"}
-ROAD_M, OUTLINE_M = 12, 25                  # simplification, metres
+ROAD_M, BORDER_M, TOWN_M = 12, 6, 12        # simplification, metres: county lines and the shore stay smooth
 
 
 def fetch(url):
@@ -119,6 +119,25 @@ def main():
     if not any(x["kind"] == "I" and "90" in x["name"] for x in roads):
         sys.exit("I-90 is missing from the road file: stopping rather than drawing a map without it")
 
+    lines = []
+    for shp in reader(fetch(COAST)).shapes():
+        if touches(shp.bbox):
+            for part in parts(shp):
+                if len(part) > 1:
+                    g = LineString(part).intersection(frame)
+                    if not g.is_empty:
+                        lines.append(g)
+    lake, water = [], []
+    for f in polygonize(unary_union(lines + [frame.boundary])):
+        if f.contains(Point(*OPEN_LAKE)):
+            water.append(f)
+            s = rdp(list(f.exterior.coords), BORDER_M)
+            if len(s) >= 4:
+                lake.append(latlon(s))
+    if not lake:
+        sys.exit("No Lake Michigan polygon found: stopping")
+
+    water = unary_union(water)
     counties = []
     c = reader(fetch(COUNTY))
     names = [f[0] for f in c.fields[1:]]
@@ -126,7 +145,9 @@ def main():
         d = dict(zip(names, rec))
         if d["STATEFP"] != "17" or d["NAME"] not in COUNTIES:
             continue
-        rings = [latlon(rdp(p, OUTLINE_M)) for p in parts(shp) if len(p) > 3]
+        # County lines run out into Lake Michigan (Cook's goes to the state line); cut them back to the shore.
+        land = unary_union([Polygon(p).buffer(0) for p in parts(shp) if len(p) > 3]).difference(water).intersection(frame)
+        rings = [latlon(rdp(list(g.exterior.coords), BORDER_M)) for g in getattr(land, "geoms", [land]) if g.geom_type == "Polygon" and g.area > 1e-6]
         counties.append({"name": d["NAME"], "rings": rings})
     if len(counties) != len(COUNTIES):
         sys.exit(f"Expected 6 counties, found {sorted(x['name'] for x in counties)}")
@@ -141,29 +162,13 @@ def main():
         rings = []
         for part in parts(shp):
             for ring in clip_ring(part):
-                s = rdp(ring, OUTLINE_M)
+                s = rdp(ring, TOWN_M)
                 if len(s) >= 4:
                     rings.append(latlon(s))
         if rings:
             places.append({"name": d["NAME"], "rings": rings})
     places.sort(key=lambda x: x["name"])
 
-    lines = []
-    for shp in reader(fetch(COAST)).shapes():
-        if touches(shp.bbox):
-            for part in parts(shp):
-                if len(part) > 1:
-                    g = LineString(part).intersection(frame)
-                    if not g.is_empty:
-                        lines.append(g)
-    lake = []
-    for f in polygonize(unary_union(lines + [frame.boundary])):
-        if f.contains(Point(*OPEN_LAKE)):
-            s = rdp(list(f.exterior.coords), OUTLINE_M)
-            if len(s) >= 4:
-                lake.append(latlon(s))
-    if not lake:
-        sys.exit("No Lake Michigan polygon found: stopping")
 
     out = {"source": "US Census Bureau TIGER/Line " + YEAR, "box": [S, W, N, E],
            "lake": lake, "counties": counties, "places": places, "roads": roads}

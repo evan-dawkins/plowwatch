@@ -20,7 +20,8 @@ fakes = {
      ([[(-88.448, 42.314), (-88.428, 42.168), (-88.47, 41.89)]], ("State Rte 47", "S", "S1200")),
      ([[(-90.5, 40.0), (-90.4, 40.1)]], ("I- 74", "I", "S1100")),          # outside the box
      ([[(-88.3, 42.0), (-88.2, 42.0)]], ("Some Rd", "C", "S1200"))]),       # county road, skipped
-  bm.COUNTY: zipped(shapefile.POLYGON, ["STATEFP", "NAME"], [(sq(-88.94, 42.15, -88.70, 42.50), ("17", n)) for n in bm.COUNTIES] + [(sq(-90, 40, -89.9, 40.1), ("17", "Peoria"))]),
+  bm.COUNTY: zipped(shapefile.POLYGON, ["STATEFP", "NAME"], [(sq(-88.94, 42.15, -88.70, 42.50), ("17", n)) for n in bm.COUNTIES if n != "Cook"]
+     + [(sq(-87.94, 41.64, -87.47, 42.02), ("17", "Cook")), (sq(-90, 40, -89.9, 40.1), ("17", "Peoria"))]),   # Cook reaches into the lake
   bm.PLACE: zipped(shapefile.POLYGON, ["NAME"], [(sq(-88.46, 42.15, -88.40, 42.19), ("Huntley",)), (sq(-87.94, 41.64, -87.52, 42.02), ("Chicago",))]),
   bm.COAST: zipped(shapefile.POLYLINE, ["NAME"], [([[(-87.6, 42.6), (-87.62, 41.9), (-87.5, 41.4)]], ("Great Lakes",))]),
 }
@@ -32,4 +33,9 @@ names = [r["name"] for r in m["roads"]]
 assert names == ["I- 90", "State Rte 47"], names
 assert all(S <= p[0] <= N for r in m["roads"] for l in r["lines"] for p in l for S, N in [(41.45, 42.56)])
 assert len(m["counties"]) == 6 and m["lake"] and {p["name"] for p in m["places"]} == {"Huntley", "Chicago"}
+cook = next(c for c in m["counties"] if c["name"] == "Cook")
+east = max(p[1] for r in cook["rings"] for p in r)
+assert east < -87.54, f"Cook should stop at the fake shoreline (about -87.56), not run to -87.47: {east}"
+assert min(p[1] for r in cook["rings"] for p in r) < -87.9, "but keep its land"
+
 print("self-check passed")

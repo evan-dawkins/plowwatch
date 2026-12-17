@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PlowWatch</title>
-  <meta name="claude:search" content="PlowWatch is a full-screen map of winter highway conditions across six northern Illinois counties, colored green, amber and red from state road reports. A side panel offers search, county shortcuts, a color legend and a Check My Drive tool that compares driving routes for snowy stretches. Warm light and dark themes; similar to a traffic or road-conditions map." />
+  <meta name="claude:search" content="PlowWatch is a full-screen map of winter highway conditions across six northern Illinois counties, colored by Illinois DOT's four snow levels, with live City of Chicago plow trucks. A panel shows a one-line summary and a Check my drive tool that compares routes for snowy stretches. Warm dark and light themes; similar to a traffic or transit tracker." />
 
-  <!-- Editorial Fonts: Newsreader (Headings) + Plus Jakarta Sans (UI & Body) -->
+  <!-- Theme before first paint: the saved choice, otherwise dark (people check this before sunrise) -->
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('plowwatch_theme') || 'dark'; } catch (e) {}</script>
+
+  <!-- Plus Jakarta Sans for everything; Newsreader only for the PlowWatch name -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -16,10 +19,7 @@
         onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';" />
 
   <style>
-    /* =====================================================================
-       DESIGN SYSTEM — Warm Editorial Light Default (Claude-Inspired)
-       + Optional Warm Charcoal Dark Mode · 100% Native CSS (Zero CDN Risk)
-       ===================================================================== */
+    /* Warm parchment / charcoal surfaces, deep-teal accent. Orange and red are reserved for snow conditions. */
     :root {
       --bg-page: #FAF9F5;
       --bg-card: #FFFFFF;
@@ -32,21 +32,20 @@
       --text-secondary: #57534A;
       --text-muted: #6C675C;
 
-      --accent: #C96442;
-      --accent-hover: #B25232;
-      --accent-soft: #F9ECE7;
+      --accent: #1F6F78;
+      --accent-hover: #185A62;
+      --accent-soft: #E3F0F1;
       --accent-text: #FFFFFF;
 
-      /* Instinctive Traffic Road Colors */
       --road-clear: #1E8E5A;
       --road-clear-bg: #E7F6EE;
       --road-clear-text: #135D3B;
 
-      --road-caution: #CA9A04;
+      --road-caution: #A87C00;
       --road-caution-bg: #FEF6C7;
       --road-caution-text: #7A5A00;
 
-      --road-mostly: #EA6A0C;
+      --road-mostly: #C2560A;
       --road-mostly-bg: #FFEDD5;
       --road-mostly-text: #9A3412;
 
@@ -99,10 +98,10 @@
       --text-secondary: #CBC6BA;
       --text-muted: #ADA79A;
 
-      --accent: #DE7957;
-      --accent-hover: #EA8B6B;
-      --accent-soft: #3D2821;
-      --accent-text: #1A1614;
+      --accent: #5FB3BC;
+      --accent-hover: #7CC4CC;
+      --accent-soft: #1D3437;
+      --accent-text: #0F1A1B;
 
       --road-clear: #34D399;
       --road-clear-bg: #153528;
@@ -224,7 +223,7 @@
       font-weight: 700;
       letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: rgba(68, 64, 56, 0.62);
+      color: #6B6558;
       text-shadow: 0 1px 3px rgba(255, 255, 255, 0.92), 0 0 8px rgba(250, 249, 245, 0.9);
       pointer-events: none;
     }
@@ -296,14 +295,14 @@
     }
 
     /* =====================================================================
-       MAIN FLOATING CARD (LEFT) — Clean, Plain-English, Accessible
+       PANEL: laptop = floating card on the left; phone = bottom sheet
        ===================================================================== */
     .panel-shell {
       position: fixed;
       top: 16px;
       left: 16px;
       bottom: 16px;
-      width: 392px;
+      width: 380px;
       max-width: calc(100vw - 32px);
       z-index: 500;
       display: flex;
@@ -323,329 +322,89 @@
       overflow: hidden;
     }
 
-    /* Card Header */
+    .sheet-handle { display: none; }
+
     .card-header {
-      padding: 16px 18px 14px;
-      border-bottom: 1px solid var(--border);
+      padding: 14px 14px 10px 18px;
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
-      background: var(--bg-card);
       flex-shrink: 0;
     }
-
     .brand-title {
       margin: 0;
       font-family: var(--font-serif);
-      font-size: 24px;
+      font-size: 25px;
       font-weight: 600;
       letter-spacing: -0.015em;
-      line-height: 1.15;
-      color: var(--text-primary);
+      line-height: 1.1;
     }
-
     .brand-sub {
       margin: 3px 0 0;
       font-size: 13px;
-      color: var(--text-secondary);
+      line-height: 1.35;
+      color: var(--text-muted);
+      text-wrap: balance;
     }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
+    .header-actions { display: flex; gap: 4px; flex-shrink: 0; }
 
     .icon-btn {
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--bg-page);
-      color: var(--text-primary);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    .icon-btn:hover {
-      background: var(--bg-hover);
-      border-color: var(--border-strong);
-    }
-    .icon-btn svg {
-      width: 18px;
-      height: 18px;
-    }
-    .spinning {
-      animation: spin 0.9s linear infinite;
-    }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .icon-btn svg { width: 19px; height: 19px; }
+    .spinning { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Card Scrollable Body */
     .card-body {
       overflow-y: auto;
-      padding: 16px 18px;
+      padding: 4px 18px 18px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
     }
+    .sheet-more { display: flex; flex-direction: column; gap: 18px; }
 
-    .card-body::-webkit-scrollbar {
-      width: 7px;
-    }
-    .card-body::-webkit-scrollbar-thumb {
-      background: var(--border-strong);
-      border-radius: 99px;
-    }
-
-    /* Search Box */
-    .search-wrap {
-      position: relative;
-    }
-    .search-label {
-      display: block;
+    /* ---------- Status: feed health on one small line, conditions as the headline ---------- */
+    .status-block { display: flex; flex-direction: column; gap: 4px; }
+    .live-meta {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
       font-size: 13px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-    }
-    .search-input-row {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-    .search-icon {
-      position: absolute;
-      left: 13px;
-      width: 18px;
-      height: 18px;
-      color: var(--text-muted);
-      pointer-events: none;
-    }
-    .text-input {
-      width: 100%;
-      min-height: 44px;
-      padding: 10px 14px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border-strong);
-      background: var(--bg-page);
-      color: var(--text-primary);
-      font-size: 15px;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .text-input.with-icon {
-      padding-left: 40px;
-      padding-right: 38px;
-    }
-    .text-input::placeholder {
       color: var(--text-muted);
     }
-    .text-input:focus {
-      outline: none;
-      border-color: var(--accent);
-      background: var(--bg-card);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-    .input-clear-btn {
-      position: absolute;
-      right: 8px;
-      width: 28px;
-      height: 28px;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      border-radius: 6px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-    }
-    .input-clear-btn:hover {
-      background: var(--bg-hover);
-      color: var(--text-primary);
-    }
-
-    .search-dropdown {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: calc(100% + 6px);
-      background: var(--bg-card);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-card);
-      max-height: 260px;
-      overflow-y: auto;
-      z-index: 40;
-    }
-    .search-item {
-      width: 100%;
-      text-align: left;
-      padding: 11px 14px;
-      border: none;
-      border-bottom: 1px solid var(--border);
-      background: transparent;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .search-item:last-child {
-      border-bottom: none;
-    }
-    .search-item:hover {
-      background: var(--bg-subtle);
-    }
-    .search-item-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-    .search-item-meta {
-      font-size: 13px;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* Live Status Summary Line */
-    .live-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: var(--radius-md);
-      background: var(--bg-subtle);
-      font-size: 14px;
-    }
-    .live-strip-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background: var(--road-none);
-    }
-    .status-dot.live { background: var(--road-clear); }
-    .status-dot.loading { background: var(--road-caution); animation: pulse 1.2s ease-in-out infinite; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--road-none); }
+    .status-dot.live { background: var(--accent); }
+    .status-dot.loading { background: var(--road-none); animation: pulse 1.2s ease-in-out infinite; }
     .status-dot.error { background: var(--road-heavy); }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
+    @keyframes pulse { 50% { opacity: 0.3; } }
     .live-strip-text {
-      color: var(--text-primary);
-      font-weight: 500;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .live-strip-time {
-      font-size: 13px;
-      color: var(--text-muted);
-      flex-shrink: 0;
-    }
-
-    .plow-status {
-      margin: -8px 2px 0;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    /* Live city plow: a small truck seen from above, turned to its heading */
-    .plow-marker span {
-      display: block;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      background: var(--plow-bg);
-      color: var(--plow-fg);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-      transition: transform 0.6s ease-out;
-    }
-    .plow-marker svg { display: block; width: 26px; height: 26px; }
-
-    /* County Quick-Jump Pills */
-    .section-heading {
-      font-size: 13px;
+      margin: 0;
+      font-size: 18px;
       font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      margin: 0 0 8px;
-    }
-
-    .county-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .chip-btn {
-      padding: 7px 11px;
-      min-height: 36px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-page);
+      line-height: 1.3;
+      letter-spacing: -0.01em;
       color: var(--text-primary);
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      text-wrap: balance;
     }
-    .chip-btn:hover {
-      background: var(--bg-hover);
-    }
-    .chip-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
-      font-weight: 600;
-    }
+    .plow-status { margin: 0; font-size: 14px; color: var(--text-secondary); }
 
-    /* Readable Color Legend */
-    .legend-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 8px 10px;
-      border-radius: var(--radius-sm);
-      background: var(--bg-page);
-      border: 1px solid var(--border);
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--text-primary);
-    }
-    .legend-swatch {
-      width: 22px;
-      height: 5px;
-      border-radius: 99px;
-      flex-shrink: 0;
-    }
-    .legend-swatch.dashed {
-      height: 0;
-      border-top: 3px dashed var(--road-none);
-      background: transparent;
-    }
-
-    /* Primary CTA & Secondary Buttons */
+    /* ---------- Buttons and links ---------- */
     .btn-primary {
       width: 100%;
       min-height: 48px;
@@ -655,7 +414,7 @@
       background: var(--accent);
       color: var(--accent-text);
       font-size: 16px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -663,152 +422,94 @@
       gap: 8px;
       transition: background 0.15s ease, transform 0.08s ease;
     }
-    .btn-primary:hover {
-      background: var(--accent-hover);
-    }
-    .btn-primary:active {
-      transform: translateY(1px);
-    }
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: progress; }
+    .btn-primary svg { width: 18px; height: 18px; }
 
-    .btn-secondary {
-      min-height: 42px;
-      padding: 9px 14px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border-strong);
-      background: var(--bg-page);
-      color: var(--text-primary);
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: background 0.15s ease;
-    }
-    .btn-secondary:hover {
-      background: var(--bg-hover);
-    }
-
-    /* Check My Drive Section */
-    .drive-box {
-      border-top: 1px solid var(--border);
-      padding-top: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .drive-header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .drive-title {
-      margin: 0;
-      font-family: var(--font-serif);
-      font-size: 20px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
     .text-link-btn {
+      min-height: 44px;
       border: none;
       background: transparent;
       color: var(--accent);
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
-      padding: 4px 6px;
-      border-radius: 6px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
     }
-    .text-link-btn:hover {
-      background: var(--accent-soft);
-    }
+    .text-link-btn:hover { background: var(--accent-soft); }
 
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
+    /* ---------- Check my drive ---------- */
+    .drive-box { display: flex; flex-direction: column; gap: 12px; }
+    .drive-form { display: flex; flex-direction: column; gap: 10px; }
+    .field-group { display: flex; flex-direction: column; gap: 5px; }
+    .field-label { font-size: 14px; font-weight: 700; color: var(--text-secondary); }
+    .drive-btn-row { display: flex; align-items: center; gap: 8px; }
+    .drive-btn-row .btn-primary { flex: 1; }
+
+    .text-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-size: 16px;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .field-label {
-      font-size: 14px;
-      font-weight: 600;
+    .text-input::placeholder { color: var(--text-muted); }
+    .text-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: var(--bg-card);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .text-input.with-icon { padding-left: 40px; padding-right: 44px; }
+
+    .drive-message {
+      margin: 0;
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
       color: var(--text-secondary);
+      font-size: 14px;
     }
+    .drive-message.error { background: var(--road-heavy-bg); color: var(--road-heavy-text); }
 
-    .drive-btn-row {
-      display: flex;
-      gap: 8px;
-    }
-    .drive-btn-row .btn-primary {
-      flex: 1;
-    }
-
-    /* Route Result Cards */
-    .route-results {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    .route-results { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 12px; }
+    .route-results:empty { display: none; }
     .route-card {
       width: 100%;
       text-align: left;
-      padding: 13px 14px;
+      padding: 12px 14px;
       border-radius: var(--radius-md);
-      border: 1.5px solid var(--border-strong);
+      border: 1px solid var(--border);
       background: var(--bg-page);
+      color: var(--text-primary);
       cursor: pointer;
       display: flex;
       flex-direction: column;
       gap: 6px;
       transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .route-card:hover {
-      background: var(--bg-subtle);
-    }
-    .route-card.selected {
-      border-color: var(--accent);
-      background: var(--bg-card);
-      box-shadow: 0 0 0 2px var(--accent-soft);
-    }
-    .route-card-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .route-card-name {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-    .route-card-time {
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--text-primary);
-      white-space: nowrap;
-    }
-    .route-card-stats {
-      font-size: 14px;
-      color: var(--text-secondary);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
+    .route-card:hover { background: var(--bg-subtle); }
+    .route-card.selected { border-color: var(--route-primary); box-shadow: inset 0 0 0 1px var(--route-primary); background: var(--bg-card); }
+    .route-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .route-card-name { font-size: 15px; font-weight: 700; }
+    .route-card-time { font-size: 17px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .route-card-stats { font-size: 14px; color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .route-detail-line { font-size: 13.5px; color: var(--text-secondary); margin: 0; font-variant-numeric: tabular-nums; }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
+      padding: 3px 9px;
+      border-radius: 6px;
       font-size: 13px;
       font-weight: 700;
-      line-height: 1.2;
+      line-height: 1.3;
     }
     .pill-clear { background: var(--road-clear-bg); color: var(--road-clear-text); }
     .pill-caution { background: var(--road-caution-bg); color: var(--road-caution-text); }
@@ -816,51 +517,113 @@
     .pill-heavy { background: var(--road-heavy-bg); color: var(--road-heavy-text); }
     .pill-none { background: var(--road-none-bg); color: var(--road-none-text); }
 
-    .route-detail-line {
-      font-size: 13.5px;
-      color: var(--text-secondary);
-      margin: 0;
-    }
-
-    .drive-message {
-      padding: 11px 13px;
-      border-radius: var(--radius-md);
-      background: var(--bg-subtle);
-      color: var(--text-secondary);
+    /* ---------- Search ---------- */
+    .search-wrap { position: relative; }
+    .search-label, .section-heading {
+      display: block;
+      margin: 0 0 6px;
       font-size: 14px;
+      font-weight: 700;
+      color: var(--text-secondary);
     }
-    .drive-message.error {
-      background: var(--road-heavy-bg);
-      color: var(--road-heavy-text);
+    .search-input-row { position: relative; display: flex; align-items: center; }
+    .search-icon { position: absolute; left: 13px; width: 18px; height: 18px; color: var(--text-muted); pointer-events: none; }
+    .input-clear-btn {
+      position: absolute;
+      right: 2px;
+      width: 44px;
+      height: 44px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
+    .input-clear-btn:hover { color: var(--text-primary); }
+    .input-clear-btn svg { width: 16px; height: 16px; }
+    .search-dropdown {
+      margin-top: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .search-item {
+      width: 100%;
+      min-height: 44px;
+      text-align: left;
+      padding: 10px 14px;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--bg-subtle); }
+    .search-item-title { font-size: 15px; font-weight: 600; }
+    .search-item-meta { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 
-    /* Local Streets Toggle Row */
+    /* ---------- Road colors: one compact key ---------- */
+    .legend-grid { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+    .legend-item { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text-primary); }
+    .legend-swatch { width: 18px; height: 4px; border-radius: 2px; flex-shrink: 0; }
+    .legend-swatch.dashed { height: 0; border-top: 3px dashed var(--road-none); }
+
+    /* ---------- Counties: tucked away ---------- */
+    .county-details summary {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      cursor: pointer;
+      list-style: none;
+    }
+    .county-details summary::-webkit-details-marker { display: none; }
+    .county-details summary svg { width: 16px; height: 16px; transition: transform 0.15s ease; }
+    .county-details[open] summary svg { transform: rotate(180deg); }
+    .county-grid { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+    .chip-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .chip-btn:hover { background: var(--bg-hover); }
+    .chip-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
     .toggle-row {
+      min-height: 44px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 10px 12px;
-      border-radius: var(--radius-md);
-      background: var(--bg-page);
-      border: 1px solid var(--border);
-      cursor: pointer;
       font-size: 14px;
-      color: var(--text-primary);
-    }
-    .toggle-row input {
-      width: 20px;
-      height: 20px;
-      accent-color: var(--accent);
+      color: var(--text-secondary);
       cursor: pointer;
-      flex-shrink: 0;
     }
+    .toggle-row input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
 
-    /* Card Footer */
     .card-footer {
-      padding: 11px 18px;
+      padding: 2px 10px 2px 18px;
       border-top: 1px solid var(--border);
-      background: var(--bg-subtle);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -869,13 +632,8 @@
       font-size: 13px;
       color: var(--text-muted);
     }
-    .footer-note {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .footer-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* Collapsed Floating Reopen Button */
     .reopen-btn {
       position: fixed;
       top: 16px;
@@ -883,29 +641,27 @@
       z-index: 510;
       min-height: 46px;
       padding: 10px 16px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text-primary);
       box-shadow: var(--shadow-card);
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 8px;
     }
-    .reopen-btn:hover {
-      background: var(--bg-subtle);
-    }
+    .reopen-btn:hover { background: var(--bg-subtle); }
 
     /* =====================================================================
-       TOP-RIGHT MAP CONTROLS (Basemap Switcher + Weather Alert Banner)
+       MAP CONTROLS (top right): map style, my location, weather alert
        ===================================================================== */
     .top-right-stack {
       position: fixed;
       top: 16px;
-      right: 66px;
+      right: 70px;
       z-index: 480;
       display: flex;
       flex-direction: column;
@@ -914,41 +670,52 @@
       max-width: calc(100vw - 490px);
       pointer-events: none;
     }
-
+    .map-controls-row { display: flex; gap: 8px; pointer-events: auto; }
     .map-style-switch {
-      pointer-events: auto;
       display: inline-flex;
       background: var(--bg-card);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px;
+      border-radius: var(--radius-md);
+      padding: 3px;
       box-shadow: var(--shadow-sm);
       gap: 2px;
     }
     .style-btn {
-      min-height: 32px;
-      padding: 5px 13px;
-      border-radius: 999px;
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
       border: none;
       background: transparent;
       color: var(--text-secondary);
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease;
     }
-    .style-btn.active {
-      background: var(--accent);
-      color: var(--accent-text);
+    .style-btn:hover { color: var(--text-primary); }
+    .style-btn.active { background: var(--accent); color: var(--accent-text); }
+    .map-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
     }
+    .map-btn:hover { background: var(--bg-hover); }
+    .map-btn svg { width: 20px; height: 20px; }
+    .map-btn.on { color: var(--accent); }
 
-    /* NWS Weather Alerts Banner */
     .alert-banner {
       pointer-events: auto;
-      width: 390px;
+      width: 380px;
       max-width: 100%;
       background: var(--alert-bg);
-      border: 1.5px solid var(--alert-border);
+      border: 1px solid var(--alert-border);
       color: var(--alert-text);
       border-radius: var(--radius-md);
       box-shadow: var(--shadow-card);
@@ -956,7 +723,8 @@
     }
     .alert-toggle-btn {
       width: 100%;
-      padding: 11px 14px;
+      min-height: 44px;
+      padding: 10px 14px;
       border: none;
       background: transparent;
       color: inherit;
@@ -969,97 +737,63 @@
       font-size: 14px;
       font-weight: 700;
     }
+    .alert-toggle-btn svg { width: 16px; height: 16px; flex-shrink: 0; transition: transform 0.15s ease; }
+    .alert-toggle-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
     .alert-body {
       padding: 0 14px 12px;
-      border-top: 1px solid rgba(217, 119, 6, 0.25);
+      border-top: 1px solid color-mix(in srgb, var(--alert-border) 40%, transparent);
       max-height: 220px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
-    .alert-entry {
-      padding-top: 8px;
-      font-size: 13.5px;
-      line-height: 1.4;
-    }
-    .alert-entry strong {
-      display: block;
-      margin-bottom: 2px;
-    }
+    .alert-entry { padding-top: 8px; font-size: 13.5px; line-height: 1.4; }
+    .alert-entry strong { display: block; margin-bottom: 2px; }
 
-    /* Bottom-Left Zoom Hint Pill */
     .zoom-pill {
       position: fixed;
       bottom: 16px;
-      left: 424px;
+      left: 412px;
       z-index: 460;
       padding: 8px 14px;
-      border-radius: 999px;
+      border-radius: var(--radius-md);
       background: var(--bg-card);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-sm);
       color: var(--text-secondary);
       font-size: 14px;
-      font-weight: 500;
       pointer-events: none;
     }
-    body.panel-collapsed .zoom-pill {
-      left: 16px;
-    }
+    body.panel-collapsed .zoom-pill { left: 16px; }
 
     /* =====================================================================
-       ROAD CLICK DETAIL CARD (BOTTOM-RIGHT)
+       ROAD / PLOW CARD
        ===================================================================== */
     .road-detail-card {
       position: fixed;
       right: 16px;
       bottom: 40px;
-      width: 340px;
+      width: 320px;
       max-width: calc(100vw - 32px);
       z-index: 520;
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-card);
-      padding: 16px 18px;
+      padding: 14px 10px 16px 18px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
-    .road-detail-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .road-detail-title {
-      margin: 0;
-      font-family: var(--font-serif);
-      font-size: 20px;
-      font-weight: 600;
-      line-height: 1.2;
-      color: var(--text-primary);
-    }
-    .road-detail-sub {
-      margin: 2px 0 0;
-      font-size: 14px;
-      color: var(--text-secondary);
-    }
-    .road-detail-quote {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--bg-subtle);
-      font-size: 14px;
-      color: var(--text-primary);
-    }
-    .road-detail-meta {
-      font-size: 13px;
-      color: var(--text-muted);
-    }
+    .road-detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .road-detail-title { margin: 4px 0 0; font-size: 19px; font-weight: 700; line-height: 1.2; }
+    .road-detail-sub { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
+    .road-detail-quote { font-size: 14px; color: var(--text-primary); }
+    .road-detail-meta { font-size: 13px; color: var(--text-muted); }
 
     /* =====================================================================
-       DATA INFO MODAL
+       ABOUT THE DATA
        ===================================================================== */
     .modal-backdrop {
       position: fixed;
@@ -1080,86 +814,30 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-card);
-      padding: 22px 24px;
+      padding: 18px 16px 22px 24px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .modal-title {
-      margin: 0;
-      font-family: var(--font-serif);
-      font-size: 24px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-    .source-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .source-row {
-      padding: 12px 14px;
-      border-radius: var(--radius-md);
-      background: var(--bg-page);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .source-row-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 15px;
-    }
-    .source-row-desc {
-      font-size: 14px;
-      color: var(--text-secondary);
-      margin: 0;
-    }
-    .source-badge {
-      font-size: 13px;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 999px;
-    }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .modal-title { margin: 0; font-size: 21px; font-weight: 700; }
+    .source-list { display: flex; flex-direction: column; }
+    .source-row { padding: 12px 8px 12px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+    .source-row:first-child { padding-top: 0; }
+    .source-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 15px; }
+    .source-row-desc { font-size: 14px; color: var(--text-secondary); margin: 0; }
+    .source-badge { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 6px; white-space: nowrap; }
     .external-link-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 6px;
-      padding: 8px 12px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg-card);
-      color: var(--accent);
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 600;
+      margin-top: 4px;
       width: fit-content;
-    }
-    .external-link-btn:hover {
-      background: var(--accent-soft);
-    }
-
-    .safety-box {
-      padding: 12px 14px;
-      border-radius: var(--radius-md);
-      background: var(--bg-subtle);
+      color: var(--accent);
       font-size: 14px;
-      color: var(--text-secondary);
-      line-height: 1.5;
+      font-weight: 700;
+      text-underline-offset: 3px;
     }
+    .safety-box { font-size: 14px; color: var(--text-secondary); line-height: 1.55; margin: 0; padding-right: 8px; }
+    .safety-box strong { color: var(--text-primary); }
 
-    /* Map Fallback Notice if Leaflet cannot load */
     .map-fallback {
       position: fixed;
       inset: 0;
@@ -1173,245 +851,272 @@
       z-index: 2;
     }
 
+    /* Live city plow: a small truck seen from above, turned to its heading */
+    .plow-marker span {
+      display: block;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--plow-bg);
+      color: var(--plow-fg);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      transition: transform 0.6s ease-out;
+    }
+    .plow-marker svg { display: block; width: 26px; height: 26px; }
+
+    /* Live plows: full truck icons up close, small dots when zoomed out so the city doesn't turn into one blob */
+    .plows-small .plow-marker span { width: 9px !important; height: 9px !important; margin: 8.5px; box-shadow: none; }
+    .plows-small .plow-marker svg { display: none; }
+
     /* =====================================================================
-       RESPONSIVE LAYOUT (Tablets & Phones)
+       PHONE: the map fills the screen; the panel is a sheet at the bottom
        ===================================================================== */
-    @media (max-width: 860px) {
+    @media (max-width: 760px) {
       .panel-shell {
-        top: 10px;
-        left: 10px;
-        bottom: auto;
-        width: calc(100vw - 20px);
-        max-height: calc(100vh - 20px);
-      }
-      .top-right-stack {
         top: auto;
-        bottom: 42px;
-        right: 12px;
-        max-width: calc(100vw - 24px);
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-width: none;
+        max-height: 78vh;
       }
-      .zoom-pill {
-        display: none;
+      .main-card { border-radius: 18px 18px 0 0; border-bottom: none; }
+      .sheet-handle {
+        display: block;
+        width: 100%;
+        height: 22px;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        position: relative;
+        flex-shrink: 0;
       }
+      .sheet-handle::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 9px;
+        width: 40px;
+        height: 4px;
+        margin-left: -20px;
+        border-radius: 2px;
+        background: var(--border-strong);
+      }
+      .card-header { padding-top: 0; }
+      .brand-title { font-size: 21px; }
+      .brand-sub { display: none; }
+      .card-body { gap: 14px; padding-bottom: 14px; }
+      body:not(.sheet-open) .sheet-more,
+      body:not(.sheet-open) .card-footer { display: none; }
+      .live-strip-text { font-size: 17px; }
+      #btnCollapse svg { transform: rotate(90deg); }
+      body.sheet-open #btnCollapse svg { transform: rotate(-90deg); }
+
+      .leaflet-control-zoom { display: none; }
+      .top-right-stack {
+        top: 10px;
+        right: 10px;
+        left: 10px;
+        max-width: none;
+      }
+      .alert-banner { width: 100%; }
+      .zoom-pill { display: none; }
       .road-detail-card {
+        top: 116px;
+        bottom: auto;
         left: 10px;
         right: 10px;
-        bottom: 10px;
         width: auto;
       }
+      .reopen-btn { display: none !important; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
 <body>
 
-  <!-- FULL-SCREEN MAP -->
-  <div id="map" class="map-warm-tiles" role="application" aria-label="Chicagoland 6-county winter road conditions map"></div>
+  <div id="map" role="application" aria-label="Map of winter road conditions in Boone, McHenry, DeKalb, Kane, DuPage and Cook counties"></div>
 
-  <!-- REOPEN PANEL BUTTON (Shown only when main card is collapsed) -->
-  <button id="btnReopenPanel" class="reopen-btn hidden" type="button" aria-label="Open road panel">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-    <span>Show Menu &amp; Legend</span>
+  <button id="btnReopenPanel" class="reopen-btn hidden" type="button">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    <span>Show panel</span>
   </button>
 
-  <!-- ONE CLEAN FLOATING CARD -->
-  <aside id="panelShell" class="panel-shell" aria-label="Road conditions controls">
+  <aside id="panelShell" class="panel-shell" aria-label="PlowWatch">
     <div class="main-card">
-      <!-- Header -->
+      <button id="btnSheetHandle" class="sheet-handle" type="button" aria-label="Show more" aria-expanded="false"></button>
+
       <header class="card-header">
         <div>
           <h1 class="brand-title">PlowWatch</h1>
-          <p class="brand-sub">Boone · McHenry · DeKalb · Kane · DuPage · Cook</p>
+          <p class="brand-sub">Live winter roads for six Chicago-area counties</p>
         </div>
         <div class="header-actions">
-          <button id="btnRefresh" class="icon-btn" type="button" title="Refresh live road data" aria-label="Refresh live road data">
-            <svg id="refreshIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-              <polyline points="21 3 21 9 15 9"/>
+          <button id="btnRefresh" class="icon-btn" type="button" title="Check again now" aria-label="Check again now">
+            <svg id="refreshIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
             </svg>
           </button>
-          <button id="btnTheme" class="icon-btn" type="button" title="Switch light or dark theme" aria-label="Switch light or dark theme">
-            <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button id="btnTheme" class="icon-btn" type="button" title="Switch to light mode" aria-label="Switch to light mode">
+            <svg id="themeIconMoon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
             </svg>
-            <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-              <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/>
+              <line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/>
+              <line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/>
+              <line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/>
             </svg>
           </button>
-          <button id="btnCollapse" class="icon-btn" type="button" title="Hide panel to view full map" aria-label="Hide panel to view full map">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="15 18 9 12 15 6"/>
-            </svg>
+          <button id="btnCollapse" class="icon-btn" type="button" title="Hide panel" aria-label="Hide panel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
         </div>
       </header>
 
-      <!-- Body -->
       <div class="card-body">
-        <!-- Live Highway Summary Strip -->
-        <div class="live-strip" role="status" aria-live="polite">
-          <div class="live-strip-left">
-            <span id="mainStatusDot" class="status-dot loading"></span>
-            <span id="mainStatusText" class="live-strip-text">Checking live IDOT highways…</span>
-          </div>
-          <span id="mainStatusTime" class="live-strip-time"></span>
-        </div>
-        <p id="plowStatus" class="plow-status" aria-live="polite">Checking Chicago plows…</p>
+        <section class="status-block" role="status" aria-live="polite">
+          <p class="live-meta"><span id="mainStatusDot" class="status-dot loading"></span><span id="mainStatusTime">Checking</span></p>
+          <p id="mainStatusText" class="live-strip-text">Checking road reports…</p>
+          <p id="plowStatus" class="plow-status">Checking Chicago plows…</p>
+        </section>
 
-        <!-- Search Box -->
-        <div class="search-wrap">
-          <label for="searchBox" class="search-label">Find a highway, town, or street</label>
-          <div class="search-input-row">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <input id="searchBox" class="text-input with-icon" type="text" autocomplete="off"
-                   placeholder="Try I-90, IL-47, Huntley, or an address…" />
-            <button id="btnClearSearch" class="input-clear-btn hidden" type="button" aria-label="Clear search">✕</button>
-          </div>
-          <div id="searchDropdown" class="search-dropdown hidden" role="listbox"></div>
-        </div>
-
-        <!-- Quick County View -->
-        <div>
-          <h2 class="section-heading">Jump to County</h2>
-          <div class="county-grid" role="group" aria-label="County quick views">
-            <button class="chip-btn active" type="button" data-county="all">All 6 Counties</button>
-            <button class="chip-btn" type="button" data-county="boone">Boone</button>
-            <button class="chip-btn" type="button" data-county="mchenry">McHenry</button>
-            <button class="chip-btn" type="button" data-county="dekalb">DeKalb</button>
-            <button class="chip-btn" type="button" data-county="kane">Kane</button>
-            <button class="chip-btn" type="button" data-county="dupage">DuPage</button>
-            <button class="chip-btn" type="button" data-county="cook">Cook</button>
-          </div>
-        </div>
-
-        <!-- Simple Color Legend -->
-        <div>
-          <h2 class="section-heading">Road Color Guide</h2>
-          <div class="legend-grid">
-            <div class="legend-item">
-              <span class="legend-swatch" style="background: var(--road-clear);"></span>
-              <span>Clear</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-swatch" style="background: var(--road-caution);"></span>
-              <span>Partly covered</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-swatch" style="background: var(--road-mostly);"></span>
-              <span>Mostly covered</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-swatch" style="background: var(--road-heavy);"></span>
-              <span>Covered</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-swatch dashed"></span>
-              <span>No report</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Local Streets Toggle -->
-        <label class="toggle-row">
-          <span>Show neighborhood streets when zoomed in</span>
-          <input id="toggleLocalStreets" type="checkbox" checked />
-        </label>
-
-        <!-- Check My Drive Trigger / Section -->
-        <div class="drive-box">
-          <div class="drive-header-row">
-            <h2 class="drive-title">Check My Drive</h2>
-            <button id="btnToggleDrive" class="text-link-btn" type="button" aria-expanded="false">Open</button>
-          </div>
-
+        <section class="drive-box" aria-label="Check my drive">
           <button id="btnOpenDriveCta" class="btn-primary" type="button">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-            </svg>
-            <span>Check My Drive</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+            <span>Check my drive</span>
           </button>
 
-          <form id="driveForm" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <form id="driveForm" class="drive-form hidden">
             <div class="field-group">
-              <label for="driveFrom" class="field-label">Starting address or town</label>
-              <input id="driveFrom" class="text-input" type="text" placeholder="e.g. Huntley, IL or 11000 Main St" required />
+              <label for="driveFrom" class="field-label">From</label>
+              <input id="driveFrom" class="text-input" type="text" autocomplete="street-address" placeholder="Address or town" required />
             </div>
             <div class="field-group">
-              <label for="driveTo" class="field-label">Destination address or town</label>
-              <input id="driveTo" class="text-input" type="text" placeholder="e.g. O'Hare Airport or DeKalb, IL" required />
+              <label for="driveTo" class="field-label">To</label>
+              <input id="driveTo" class="text-input" type="text" autocomplete="off" placeholder="Work, school, or anywhere" required />
             </div>
             <div class="drive-btn-row">
-              <button id="btnRunDrive" class="btn-primary" type="submit">Compare Routes</button>
-              <button id="btnClearDrive" class="btn-secondary" type="button">Clear</button>
+              <button id="btnRunDrive" class="btn-primary" type="submit">Check roads</button>
+              <button id="btnClearDrive" class="text-link-btn" type="button">Cancel</button>
             </div>
-            <div id="driveStatusMsg" class="drive-message hidden"></div>
+            <p id="driveStatusMsg" class="drive-message hidden" role="status"></p>
             <div id="routeResults" class="route-results"></div>
           </form>
+        </section>
+
+        <div class="sheet-more">
+          <div class="search-wrap">
+            <label for="searchBox" class="search-label">Find a road or place</label>
+            <div class="search-input-row">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16" y2="16"/></svg>
+              <input id="searchBox" class="text-input with-icon" type="text" autocomplete="off" enterkeyhint="search" placeholder="I-90, IL-47, Huntley…" />
+              <button id="btnClearSearch" class="input-clear-btn hidden" type="button" aria-label="Clear search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+              </button>
+            </div>
+            <div id="searchDropdown" class="search-dropdown hidden" role="listbox"></div>
+          </div>
+
+          <div>
+            <h2 class="section-heading">Road colors</h2>
+            <ul class="legend-grid">
+              <li class="legend-item"><span class="legend-swatch" style="background: var(--road-clear);"></span>Clear</li>
+              <li class="legend-item"><span class="legend-swatch" style="background: var(--road-caution);"></span>Partly covered</li>
+              <li class="legend-item"><span class="legend-swatch" style="background: var(--road-mostly);"></span>Mostly covered</li>
+              <li class="legend-item"><span class="legend-swatch" style="background: var(--road-heavy);"></span>Covered</li>
+              <li class="legend-item"><span class="legend-swatch dashed"></span>No report</li>
+            </ul>
+          </div>
+
+          <details class="county-details">
+            <summary>Jump to a county
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="county-grid" role="group" aria-label="Counties">
+              <button class="chip-btn active" type="button" data-county="all">All</button>
+              <button class="chip-btn" type="button" data-county="boone">Boone</button>
+              <button class="chip-btn" type="button" data-county="mchenry">McHenry</button>
+              <button class="chip-btn" type="button" data-county="dekalb">DeKalb</button>
+              <button class="chip-btn" type="button" data-county="kane">Kane</button>
+              <button class="chip-btn" type="button" data-county="dupage">DuPage</button>
+              <button class="chip-btn" type="button" data-county="cook">Cook</button>
+            </div>
+          </details>
+
+          <label class="toggle-row">
+            <span>Show local streets when zoomed in</span>
+            <input id="toggleLocalStreets" type="checkbox" checked />
+          </label>
         </div>
       </div>
 
-      <!-- Card Footer -->
       <footer class="card-footer">
-        <span class="footer-note">Follow official IDOT &amp; local advisories.</span>
-        <button id="btnOpenDataInfo" class="text-link-btn" type="button">Data Info</button>
+        <span class="footer-note">Official notices come first.</span>
+        <button id="btnOpenDataInfo" class="text-link-btn" type="button">About the data</button>
       </footer>
     </div>
   </aside>
 
-  <!-- TOP-RIGHT MAP STYLE SWITCH & WEATHER ALERT BANNER -->
   <div class="top-right-stack">
-    <div class="map-style-switch" role="group" aria-label="Map background style">
-      <button class="style-btn active" type="button" data-mapstyle="clean">Clean Map</button>
-      <button class="style-btn" type="button" data-mapstyle="streets">Detailed Streets</button>
+    <div class="map-controls-row">
+      <div class="map-style-switch" role="group" aria-label="Map background">
+        <button class="style-btn active" type="button" data-mapstyle="clean" aria-pressed="true">Simple</button>
+        <button class="style-btn" type="button" data-mapstyle="streets" aria-pressed="false">Street map</button>
+      </div>
+      <button id="btnLocate" class="map-btn" type="button" title="Show my location" aria-label="Show my location">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+      </button>
     </div>
 
-    <div id="nwsBanner" class="alert-banner hidden" role="region" aria-label="National Weather Service Alerts">
+    <div id="nwsBanner" class="alert-banner hidden" role="region" aria-label="Weather alerts">
       <button id="nwsToggleBtn" class="alert-toggle-btn" type="button" aria-expanded="false">
-        <span id="nwsSummaryText">Active Weather Alert</span>
-        <span id="nwsChevron" aria-hidden="true">▾</span>
+        <span id="nwsSummaryText">Weather alert</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       <div id="nwsAlertList" class="alert-body hidden"></div>
     </div>
   </div>
 
-  <!-- ZOOM HINT PILL -->
-  <div id="zoomHint" class="zoom-pill">Zoom into any town to see neighborhood streets</div>
+  <div id="zoomHint" class="zoom-pill">Zoom in to see local streets</div>
 
-  <!-- CLICKED ROAD DETAIL CARD -->
-  <section id="roadDetailCard" class="road-detail-card hidden" aria-label="Selected road details">
+  <section id="roadDetailCard" class="road-detail-card hidden" aria-label="Selected road">
     <div class="road-detail-top">
       <div>
-        <h3 id="detailRoadName" class="road-detail-title">Road Name</h3>
+        <h3 id="detailRoadName" class="road-detail-title">Road</h3>
         <p id="detailRoadCounty" class="road-detail-sub">County</p>
       </div>
-      <button id="btnCloseDetail" class="icon-btn" type="button" aria-label="Close road details">✕</button>
+      <button id="btnCloseDetail" class="icon-btn" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
     </div>
-    <div>
-      <span id="detailStatusPill" class="status-pill pill-none">No Report</span>
-    </div>
+    <div><span id="detailStatusPill" class="status-pill pill-none">No report</span></div>
     <div id="detailOfficialBox" class="road-detail-quote"></div>
     <div id="detailMeta" class="road-detail-meta"></div>
   </section>
 
-  <!-- DATA INFO MODAL -->
   <div id="dataModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dataModalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="dataModalTitle" class="modal-title">Live Data Info</h2>
-        <button id="btnCloseModal" class="icon-btn" type="button" aria-label="Close Data Info">✕</button>
+        <h2 id="dataModalTitle" class="modal-title">About the data</h2>
+        <button id="btnCloseModal" class="icon-btn" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
       </div>
 
       <div id="sourceList" class="source-list"></div>
 
-      <div class="safety-box">
-        <strong>About these road colors:</strong> Highways show live Illinois Department of Transportation (IDOT) reports using simple Green, Amber, and Red colors. Click any highway to read IDOT's exact wording. Neighborhood streets appear when you zoom in and stay marked <em>No Report</em> unless an official city plow feed is active.
+      <p class="safety-box">
+        <strong>Highway colors</strong> come from the Illinois Department of Transportation's winter road reports. IDOT rates each maintenance area as a whole, so a whole stretch of highway shares one color.
         <br /><br />
-        <strong>Safety note:</strong> Winter road conditions change minute by minute. This map is a helpful guide—official IDOT, Illinois Tollway, and local municipal advisories always take priority.
-      </div>
+        <strong>Local streets</strong> show up when you zoom in. They stay gray because villages don't publish plow reports. In Chicago, streets the city plowed in the last 12 hours turn green.
+        <br /><br />
+        <strong>Use this as a guide.</strong> Conditions change fast. Official IDOT, Illinois Tollway and village notices always come first.
+      </p>
     </div>
   </div>
 
@@ -1432,7 +1137,7 @@
 
       function showMapFallback() {
         document.getElementById('map').innerHTML =
-          '<div class="map-fallback"><div><h2 style="font-family:var(--font-serif);margin:0 0 8px;color:var(--text-primary);">Map tiles could not load here</h2><p style="margin:0;max-width:420px;">This preview window blocked the map library. Download <strong>index.html</strong> and open it directly in Chrome, Safari, or Edge.</p></div></div>';
+          '<div class="map-fallback"><div><h2 style="margin:0 0 8px;color:var(--text-primary);">The map couldn\u2019t load</h2><p style="margin:0;max-width:420px;">Check your connection and reload the page.</p></div></div>';
       }
 
       const primary = document.createElement('script');
@@ -1504,7 +1209,7 @@
       // =====================================================================
       // 2. APPLICATION STATE
       // =====================================================================
-      let currentTheme = 'light'; // Warm light default
+      let currentTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';   // set in <head>: saved choice, else dark
       let currentMapStyle = 'clean'; // 'clean' | 'streets'
       let idotHighways = []; // Normalized live IDOT highway records
       let activeRoutes = []; // Route comparison results
@@ -1512,29 +1217,28 @@
       let selectedHighwayLayer = null;
       let lastLocalFetchKey = null;
       let localFetchTimer = null;
-      let searchTimer = null;
 
       const feedStatus = {
         idot: {
-          title: 'IDOT Winter Road Conditions',
+          title: 'Highway conditions (IDOT)',
           state: 'loading',
           badge: 'Checking…',
-          detail: 'Fetching live state highway reports for all 6 counties.'
+          detail: 'Checking IDOT\u2019s winter road reports.'
         },
         nws: {
-          title: 'National Weather Service Alerts',
+          title: 'Weather alerts (National Weather Service)',
           state: 'loading',
           badge: 'Checking…',
-          detail: 'Checking active winter advisories and warnings.'
+          detail: 'Checking for winter advisories and warnings.'
         },
         streets: {
-          title: 'OpenStreetMap Neighborhood Streets',
+          title: 'Local streets (OpenStreetMap)',
           state: 'idle',
-          badge: 'Zoom In',
-          detail: 'Loads real neighborhood street shapes automatically when zoomed into a town.'
+          badge: 'Zoom in',
+          detail: 'Zoom in on a town to load its streets.'
         },
         chicagoPlow: {
-          title: 'City of Chicago plows',
+          title: 'Chicago plows (City of Chicago)',
           state: 'loading',
           badge: 'Checking…',
           detail: 'Checking the city\u2019s live plow GPS feed.',
@@ -1614,8 +1318,14 @@
           const c = L.polygon(big).getBounds().getCenter();
           return { name: p.name, area: p.rings.reduce((t, r) => t + ringArea(r), 0), at: [c.lat, c.lng] };
         }).sort((a, b) => b.area - a.area);
+        // Bigger towns first; a name is skipped if it would sit on top of one already placed at that zoom.
+        const placed = [];
         towns.forEach((t, i) => {
-          const tier = i < 18 ? 0 : i < 70 ? 1 : 2;
+          const tier = i < 14 ? 0 : i < 60 ? 1 : 2;
+          const z = TOWN_LABEL_ZOOM[tier];
+          const pt = map.project(t.at, z);
+          if (placed.some(q => Math.abs(map.project(q, z).x - pt.x) < 90 && Math.abs(map.project(q, z).y - pt.y) < 22)) return;
+          placed.push(t.at);
           L.marker(t.at, {
             pane: 'labelsPane',
             interactive: false,
@@ -1639,10 +1349,6 @@
         baseLayer.clearLayers();
         if (!PW || currentMapStyle === 'streets') return;
         const css = getCssColor;
-        PW.lake.forEach(r => L.polygon(r, {
-          renderer: baseRenderer, interactive: false, weight: 1,
-          color: css('--map-shore'), fillColor: css('--map-water'), fillOpacity: 1
-        }).addTo(baseLayer));
         PW.places.forEach(p => L.polygon(p.rings, {
           renderer: baseRenderer, interactive: false, weight: 0.7,
           color: css('--map-town-line'), fillColor: css('--map-town'), fillOpacity: 1
@@ -1652,6 +1358,14 @@
           renderer: baseRenderer, interactive: false, lineCap: 'round', lineJoin: 'round',
           color: css(r.kind === 'I' ? '--map-interstate' : '--map-road'),
           weight: r.kind === 'I' ? 3.2 : r.kind === 'U' ? 2.2 : 1.6
+        }).addTo(baseLayer));
+        // Outside the six counties: same map, faded, so the edge isn't a hard cut-off
+        L.polygon([[[85, -180], [85, 180], [-85, 180], [-85, -180]], ...PW.counties.flatMap(c => c.rings)], {
+          renderer: baseRenderer, interactive: false, stroke: false, fillColor: css('--map-land'), fillOpacity: 0.6
+        }).addTo(baseLayer);
+        PW.lake.forEach(r => L.polygon(r, {
+          renderer: baseRenderer, interactive: false, weight: 1,
+          color: css('--map-shore'), fillColor: css('--map-water'), fillOpacity: 1
         }).addTo(baseLayer));
       }
 
@@ -1715,7 +1429,7 @@
           L.polygon(c.coords, {
             color: stroke,
             weight: 1.5,
-            dashArray: '5, 7',
+            opacity: 0.55,
             fillOpacity: 0.015,
             interactive: false
           }).addTo(countyLayerGroup);
@@ -1729,7 +1443,7 @@
       applyBasemap();
 
       // =====================================================================
-      // 4. ROAD COLOR CLASSIFICATION (Green / Amber / Red / Soft Gray)
+      // 4. ROAD COLOR CLASSIFICATION (IDOT's four levels plus No report)
       // =====================================================================
       // IDOT's four exact Condition values (its own legend swaps two labels, so map the raw text).
       const IDOT_LEVELS = {
@@ -1807,7 +1521,7 @@
       let idotCheckedAt = 0;
 
       async function fetchIdotHighways() {
-        if (!idotCheckedAt) setMainStatus('loading', 'Checking IDOT road reports…');
+        if (!idotCheckedAt) setMainStatus('loading', 'Checking road reports…', 'Checking IDOT');
         feedStatus.idot.state = 'loading';
         feedStatus.idot.badge = 'Checking…';
 
@@ -1838,25 +1552,39 @@
           renderIdotHighways();
 
           const checked = 'Checked ' + clockTime(idotCheckedAt);
-          const snowy = filtered.filter(h => h.classification.severity >= 2).length;
-          setMainStatus('live', snowy ? `Snowy roads in ${snowy} area${snowy === 1 ? '' : 's'}` : 'All clear · No winter reports', checked);
+          idotSummary = conditionsSummary(filtered);
+          setMainStatus('live', idotSummary, checked);
           feedStatus.idot.state = 'live';
           feedStatus.idot.badge = 'Live';
-          feedStatus.idot.detail = `${checked}. IDOT rates ${filtered.length} maintenance areas in the six counties. IDOT doesn't publish when each rating last changed, so PlowWatch shows when it last checked.`;
+          feedStatus.idot.detail = `${checked}. IDOT rates ${filtered.length} maintenance areas across the six counties. IDOT doesn't say when each rating last changed, so PlowWatch shows when it last checked.`;
         } catch (err) {
           feedStatus.idot.state = 'error';
           feedStatus.idot.badge = 'Unavailable';
           feedStatus.idot.detail = `Couldn't reach IDOT (${err.message || 'network error'}). PlowWatch will try again in 2 minutes.`;
           if (idotCheckedAt) {
             const mins = Math.round((Date.now() - idotCheckedAt) / 60000);
-            setMainStatus('error', mins >= 15 ? `Couldn't reach IDOT · last report is ${mins} min old` : "Couldn't reach IDOT · retrying", 'Checked ' + clockTime(idotCheckedAt));
+            setMainStatus('error', idotSummary, mins >= 15 ? `Couldn't reach IDOT · this report is ${mins} min old` : `Couldn't reach IDOT · showing ${clockTime(idotCheckedAt)} report`);
           } else {
             idotHighways = [];
             idotLayerGroup.clearLayers();
-            setMainStatus('error', "Couldn't reach IDOT · retrying in 2 min");
+            setMainStatus('error', 'Road reports are unavailable right now', "Couldn't reach IDOT · trying again in 2 min");
           }
         }
         renderDataInfoModal();
+      }
+
+      let idotSummary = '';
+      // "Snow on roads in McHenry, Boone and Kane counties" (worst first), or all clear
+      function conditionsSummary(areas) {
+        const worst = {};
+        areas.forEach(h => {
+          const c = h.county.replace(' County', '');
+          if (h.classification.severity >= 2) worst[c] = Math.max(worst[c] || 0, h.classification.severity);
+        });
+        const names = Object.keys(worst).sort((a, b) => worst[b] - worst[a]);
+        if (!names.length) return 'Highways are clear in all six counties';
+        const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        return (names.length === 6 ? 'Snow on highways in all six counties' : `Snow on highways in ${list} count${names.length === 1 ? 'y' : 'ies'}`);
       }
 
       function clockTime(ms) {
@@ -1874,19 +1602,36 @@
       function roadNameAt(latlng) {
         if (!PW) return null;
         const cosLat = Math.cos(latlng.lat * Math.PI / 180);
-        let best = null, bestD = 0.004 * 0.004;
+        const reach = 18 * 360 / (256 * Math.pow(2, map.getZoom())) * cosLat;   // about 18 px on screen at any zoom
+        let best = null, bestD = reach * reach;
         PW.roads.forEach(r => r.lines.forEach(line => {
           for (let i = 0; i < line.length - 1; i++) {
             const d = pointToSegmentDistSq(latlng.lat, latlng.lng, line[i][0], line[i][1], line[i + 1][0], line[i + 1][1], cosLat);
             if (d < bestD) { bestD = d; best = r.name; }
           }
         }));
-        return best && best.replace(/^[NSEW] /, '').replace(/^I- ?/, 'I-').replace(/^(State Rte|State Hwy) /, 'IL-')
+        return best && shortRoadName(best);
+      }
+
+      // Census names -> what's on the signs: "N State Rte 31" -> "IL-31", "I- 90" -> "I-90", "US Hwy 20" -> "US-20"
+      function shortRoadName(n) {
+        return n.replace(/^[NSEW] /, '').replace(/^I- ?/, 'I-').replace(/^(State Rte|State Hwy) /, 'IL-')
           .replace(/^US (Hwy|Rte) /, 'US-').replace(/ (Con|W|E|N|S)$/, '');
+      }
+
+      // Keep routes and zoomed-to roads out from under the panel (left on a laptop, bottom sheet on a phone).
+      function mapPadding() {
+        const shell = document.getElementById('panelShell');
+        if (shell.classList.contains('hidden')) return { padding: [40, 40] };
+        const r = shell.getBoundingClientRect();
+        return window.matchMedia('(max-width: 760px)').matches
+          ? { paddingTopLeft: [24, 130], paddingBottomRight: [24, window.innerHeight - r.top + 24] }
+          : { paddingTopLeft: [r.right + 32, 40], paddingBottomRight: [40, 40] };
       }
 
       // Lines are only ~5px wide; a 12px tap zone makes them easy to hit away from the dense city grid, and on phones.
       const idotRenderer = L.canvas({ pane: 'highwaysPane', tolerance: 12 });
+      const canHover = window.matchMedia('(hover: hover)').matches;
 
       function renderIdotHighways() {
         idotLayerGroup.clearLayers();
@@ -1906,7 +1651,8 @@
             lineJoin: 'round'
           });
 
-          poly.bindTooltip(escapeHtml(hw.classification.label), { sticky: true, direction: 'top', className: 'road-tooltip' });
+          // Hover labels only where there's a mouse; on touch screens they stick after a tap, and the card already says it.
+          if (canHover) poly.bindTooltip(escapeHtml(hw.classification.label), { sticky: true, direction: 'top', className: 'road-tooltip' });
 
           poly.on('click', (ev) => {
             L.DomEvent.stopPropagation(ev);
@@ -1933,7 +1679,7 @@
         selectedHighwayLayer = layer;
       }
 
-      // LIVE 2: National Weather Service Alerts (6 Counties)
+      // LIVE 2: National Weather Service alerts for the six counties
       async function fetchNwsAlerts() {
         const banner = document.getElementById('nwsBanner');
         const summaryEl = document.getElementById('nwsSummaryText');
@@ -1953,16 +1699,14 @@
 
           const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
           if (alerts.length > 0) {
-            const firstEvent = (alerts[0].properties && alerts[0].properties.event) || 'Weather Advisory';
-            summaryEl.textContent = alerts.length === 1
-              ? `Weather Alert: ${firstEvent}`
-              : `${alerts.length} Weather Alerts · ${firstEvent}`;
+            const firstEvent = (alerts[0].properties && alerts[0].properties.event) || 'Weather alert';
+            summaryEl.textContent = alerts.length === 1 ? firstEvent : `${firstEvent} + ${alerts.length - 1} more`;
 
             listEl.innerHTML = alerts.map(a => {
               const p = a.properties || {};
               const exp = p.expires ? new Date(p.expires).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
               return `<div class="alert-entry">
-                <strong>${escapeHtml(p.headline || p.event || 'Weather Alert')}</strong>
+                <strong>${escapeHtml(p.headline || p.event || 'Weather alert')}</strong>
                 <div>${escapeHtml(p.areaDesc || '')}</div>
                 ${exp ? `<div style="opacity:0.8;margin-top:2px;">Until ${escapeHtml(exp)}</div>` : ''}
               </div>`;
@@ -1970,19 +1714,19 @@
 
             banner.classList.remove('hidden');
             feedStatus.nws.state = 'live';
-            feedStatus.nws.badge = `${alerts.length} Active`;
-            feedStatus.nws.detail = `${alerts.length} active alert(s) covering the 6-county area (checked ${nowStr}).`;
+            feedStatus.nws.badge = `${alerts.length} active`;
+            feedStatus.nws.detail = `Checked ${nowStr}. ${alerts.length === 1 ? 'One alert covers' : alerts.length + ' alerts cover'} part of the six counties.`;
           } else {
             banner.classList.add('hidden');
             feedStatus.nws.state = 'live';
-            feedStatus.nws.badge = 'Clear (0)';
-            feedStatus.nws.detail = `No active National Weather Service alerts for the 6 counties (checked ${nowStr}).`;
+            feedStatus.nws.badge = 'None';
+            feedStatus.nws.detail = `Checked ${nowStr}. No weather alerts for the six counties.`;
           }
         } catch (err) {
           banner.classList.add('hidden');
           feedStatus.nws.state = 'error';
           feedStatus.nws.badge = 'Unavailable';
-          feedStatus.nws.detail = `Could not reach api.weather.gov (${err.message || 'network blocked'}).`;
+          feedStatus.nws.detail = `Couldn't reach the National Weather Service (${err.message || 'network error'}). PlowWatch will try again in 2 minutes.`;
         }
         renderDataInfoModal();
       }
@@ -2130,7 +1874,7 @@
           if (chicagoOutline) chicagoOutline.setTooltipContent(n ? 'Live city plows' : 'Live city plows · none out');
           feedStatus.chicagoPlow.state = 'live';
           feedStatus.chicagoPlow.badge = n ? `${n} out` : 'None out';
-          feedStatus.chicagoPlow.detail = `Checked ${clockTime(now)}. Live GPS from the City of Chicago, updated about every 30 seconds. Between updates PlowWatch glides each truck along the street grid; every stop is a real GPS position. Suburbs and IDOT don't publish plow locations.`;
+          feedStatus.chicagoPlow.detail = `Checked ${clockTime(now)}. Truck positions from the City of Chicago, updated about every 30 seconds. Between updates, trucks glide along the street grid to their next reported spot. The suburbs, the counties and IDOT don't publish plow locations.`;
         } catch (err) {
           status.textContent = plowsCheckedAt ? `Couldn't reach Chicago plows · showing ${clockTime(plowsCheckedAt)}` : "Couldn't reach Chicago plows · retrying";
           feedStatus.chicagoPlow.state = 'error';
@@ -2141,6 +1885,10 @@
           renderDataInfoModal();
         }
       }
+
+      const sizePlows = () => map.getContainer().classList.toggle('plows-small', map.getZoom() < 12);
+      map.on('zoomend', sizePlows);
+      sizePlows();
 
       // Move icons every 100 ms, only for trucks near the view, only while the tab is visible.
       setInterval(() => {
@@ -2185,7 +1933,7 @@
         }
       }
 
-      // LIVE 4: Real OpenStreetMap Neighborhood Streets (Loaded ONLY at Zoom 14+)
+      // LIVE 4: Local streets from OpenStreetMap (zoom 14+). No village publishes plow data, so they stay gray.
       function scheduleLocalStreetsUpdate() {
         const showLocal = document.getElementById('toggleLocalStreets').checked;
         const zoom = map.getZoom();
@@ -2197,8 +1945,8 @@
           lastLocalFetchKey = null;
           hint.classList.add('hidden');
           feedStatus.streets.state = 'idle';
-          feedStatus.streets.badge = 'Turned Off';
-          feedStatus.streets.detail = 'Neighborhood streets layer is turned off.';
+          feedStatus.streets.badge = 'Off';
+          feedStatus.streets.detail = 'Local streets are turned off.';
           renderDataInfoModal();
           return;
         }
@@ -2207,16 +1955,16 @@
           localStreetsLayer.clearLayers();
           plowedLayer.clearLayers();
           lastLocalFetchKey = null;
-          hint.textContent = 'Zoom into any town to see neighborhood streets';
+          hint.textContent = 'Zoom in to see local streets';
           hint.classList.remove('hidden');
           feedStatus.streets.state = 'idle';
-          feedStatus.streets.badge = 'Zoom In';
-          feedStatus.streets.detail = 'Zoom into any town (level 14+) to load real neighborhood street shapes from OpenStreetMap.';
+          feedStatus.streets.badge = 'Zoom in';
+          feedStatus.streets.detail = 'Zoom in on a town to load its streets from OpenStreetMap.';
           renderDataInfoModal();
           return;
         }
 
-        hint.textContent = 'Loading local streets for this view…';
+        hint.textContent = 'Loading local streets…';
         hint.classList.remove('hidden');
 
         clearTimeout(localFetchTimer);
@@ -2261,10 +2009,10 @@
 
         const hint = document.getElementById('zoomHint');
         if (!data || !Array.isArray(data.elements)) {
-          hint.textContent = 'Local street shapes temporarily busy — try panning again';
+          hint.textContent = "Couldn't load local streets · move the map to try again";
           feedStatus.streets.state = 'error';
           feedStatus.streets.badge = 'Busy';
-          feedStatus.streets.detail = 'OpenStreetMap street server was busy or blocked. Highway conditions still work normally.';
+          feedStatus.streets.detail = "OpenStreetMap's street server didn't answer. Highway conditions still work.";
           renderDataInfoModal();
           return;
         }
@@ -2277,7 +2025,7 @@
         data.elements.forEach(el => {
           if (!el.geometry || el.geometry.length < 2) return;
           const latlngs = el.geometry.map(pt => [pt.lat, pt.lon]);
-          const name = (el.tags && el.tags.name) || 'Neighborhood Street';
+          const name = (el.tags && el.tags.name) || 'Local street';
 
           const line = L.polyline(latlngs, {
             pane: 'localStreetsPane',
@@ -2296,10 +2044,9 @@
             L.DomEvent.stopPropagation(ev);
             openRoadDetail({
               name,
-              county: 'Local Neighborhood Street',
+              county: 'Local street',
               classification: classifyCondition(null),
-              officialQuote: 'No live plow report is published for this local street.',
-              meta: 'Local neighborhood plowing is handled by the village, town, or township.'
+              officialQuote: 'No plow reports for local streets. Your village handles these.'
             });
           });
 
@@ -2307,10 +2054,10 @@
           drawn++;
         });
 
-        hint.textContent = `${drawn} local streets shown (No Report)`;
+        hint.textContent = `${drawn} local streets · no plow reports`;
         feedStatus.streets.state = 'live';
         feedStatus.streets.badge = `Live (${drawn})`;
-        feedStatus.streets.detail = `Showing ${drawn} real neighborhood streets in this view from OpenStreetMap (honestly marked No Report).`;
+        feedStatus.streets.detail = `${drawn} streets in view, from OpenStreetMap. Villages don't publish plow reports, so they stay gray.`;
         renderDataInfoModal();
       }
 
@@ -2330,19 +2077,13 @@
           searchDropdown.classList.add('hidden');
           return;
         }
-        renderSearchMatches(q, []);
-        clearTimeout(searchTimer);
-        if (q.length >= 3) {
-          searchTimer = setTimeout(() => fetchPlaceSuggestions(q), 360);
-        }
+        renderSearchMatches(q, []);   // the address lookup (Nominatim) only runs on Enter: its rules forbid search-as-you-type
       });
 
       searchBox.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          const firstBtn = searchDropdown.querySelector('.search-item');
-          if (firstBtn) firstBtn.click();
-          else if (searchBox.value.trim().length >= 2) fetchPlaceSuggestions(searchBox.value.trim(), true);
+          if (searchBox.value.trim().length >= 2) fetchPlaceSuggestions(searchBox.value.trim());
         }
       });
 
@@ -2353,39 +2094,42 @@
         searchPinLayer.clearLayers();
       });
 
-      async function fetchPlaceSuggestions(query, autoJumpFirst) {
+      async function fetchPlaceSuggestions(query) {
         try {
           const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=us&viewbox=${REGION_BOUNDS.minLng},${REGION_BOUNDS.maxLat},${REGION_BOUNDS.maxLng},${REGION_BOUNDS.minLat}&bounded=1&q=${encodeURIComponent(query + ', Illinois')}`;
           const places = await fetchJsonWithTimeout(url, { headers: { 'Accept': 'application/json' } }, 8000);
           if (searchBox.value.trim() !== query) return;
           const validPlaces = Array.isArray(places) ? places : [];
-          if (autoJumpFirst && validPlaces.length > 0) {
-            jumpToPlace(validPlaces[0]);
-            return;
-          }
-          renderSearchMatches(query, validPlaces);
+          renderSearchMatches(query, validPlaces, true);
         } catch (e) {
-          // Keep highway matches even if place lookup fails
+          searchDropdown.innerHTML = '<div class="search-item-meta" style="padding:12px 14px;">Address search isn\u2019t answering. Try again in a moment.</div>';
+          searchDropdown.classList.remove('hidden');
         }
       }
 
-      function renderSearchMatches(query, places) {
-        const qLower = query.toLowerCase();
-        const hwMatches = idotHighways.filter(hw =>
-          hw.name.toLowerCase().includes(qLower) || hw.county.toLowerCase().includes(qLower)
-        ).slice(0, 5);
+      // Highways by their signed name ("I-90", "IL-47", "US-20"), from the Census roads built into the page
+      const HIGHWAYS = (() => {
+        if (!PW) return [];
+        const byName = {};
+        PW.roads.forEach(r => {
+          const n = shortRoadName(r.name);
+          (byName[n] = byName[n] || []).push(...r.lines);
+        });
+        return Object.keys(byName).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+          .map(n => ({ name: n, key: n.toLowerCase().replace(/[^a-z0-9]/g, ''), bounds: computeBoundsFromLines(byName[n]) }));
+      })();
+
+      function renderSearchMatches(query, places, searched) {
+        const key = query.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^(route|rte|hwy|highway|state)/, '');
+        const hwMatches = key ? HIGHWAYS.filter(h => h.key.includes(key) || h.key.replace(/^(i|il|us)/, '') === key).slice(0, 5) : [];
 
         const items = [];
 
-        hwMatches.forEach(hw => {
-          const dotColor = getCssColor(hw.classification.colorVar);
+        hwMatches.forEach((hw, idx) => {
           items.push(`
-            <button type="button" class="search-item" data-hw-id="${hw.id}">
+            <button type="button" class="search-item" data-hw-idx="${idx}">
               <span class="search-item-title">${escapeHtml(hw.name)}</span>
-              <span class="search-item-meta">
-                <span style="width:9px;height:9px;border-radius:50%;background:${dotColor};display:inline-block;"></span>
-                ${escapeHtml(hw.classification.label)} · ${escapeHtml(hw.county)}
-              </span>
+              <span class="search-item-meta">Highway · show on map</span>
             </button>
           `);
         });
@@ -2395,23 +2139,19 @@
           items.push(`
             <button type="button" class="search-item" data-place-idx="${idx}">
               <span class="search-item-title">${escapeHtml(shortName)}</span>
-              <span class="search-item-meta">Place or address · Zoom to map</span>
+              <span class="search-item-meta">Place · show on map</span>
             </button>
           `);
         });
 
-        if (!items.length) {
-          searchDropdown.innerHTML = `<div style="padding:12px 14px;font-size:14px;color:var(--text-muted);">Searching highways and addresses…</div>`;
-        } else {
+        if (!searched) items.push(`<div class="search-item-meta" style="padding:10px 14px;">Press Enter to search towns and addresses</div>`);
+        else if (!places.length) items.push(`<div class="search-item-meta" style="padding:10px 14px;">No places found for \u201c${escapeHtml(query)}\u201d. Try adding the town.</div>`);
+        {
           searchDropdown.innerHTML = items.join('');
-          searchDropdown.querySelectorAll('[data-hw-id]').forEach(btn => {
+          searchDropdown.querySelectorAll('[data-hw-idx]').forEach(btn => {
             btn.addEventListener('click', () => {
-              const hw = idotHighways.find(h => h.id === btn.dataset.hwId);
-              if (hw && hw.bounds) {
-                map.fitBounds(hw.bounds, { padding: [70, 70], maxZoom: 13 });
-                if (hw.layer) highlightHighway(hw, hw.layer);
-                openRoadDetail({ name: hw.name, county: hw.county, classification: hw.classification });
-              }
+              const hw = hwMatches[Number(btn.dataset.hwIdx)];
+              if (hw && hw.bounds) map.fitBounds(hw.bounds, { ...mapPadding(), maxZoom: 12 });
               searchDropdown.classList.add('hidden');
             });
           });
@@ -2451,22 +2191,20 @@
       // =====================================================================
       const driveForm = document.getElementById('driveForm');
       const btnOpenDriveCta = document.getElementById('btnOpenDriveCta');
-      const btnToggleDrive = document.getElementById('btnToggleDrive');
       const driveStatusMsg = document.getElementById('driveStatusMsg');
       const routeResultsEl = document.getElementById('routeResults');
 
       function setDriveOpen(isOpen) {
         driveForm.classList.toggle('hidden', !isOpen);
         btnOpenDriveCta.classList.toggle('hidden', isOpen);
-        btnToggleDrive.textContent = isOpen ? 'Hide' : 'Open';
-        btnToggleDrive.setAttribute('aria-expanded', String(isOpen));
         if (isOpen) document.getElementById('driveFrom').focus();
       }
 
       btnOpenDriveCta.addEventListener('click', () => setDriveOpen(true));
-      btnToggleDrive.addEventListener('click', () => setDriveOpen(driveForm.classList.contains('hidden')));
 
+      // Cancel: clear the drive and fold the form back into the one button
       document.getElementById('btnClearDrive').addEventListener('click', () => {
+        setDriveOpen(false);
         document.getElementById('driveFrom').value = '';
         document.getElementById('driveTo').value = '';
         routeLayerGroup.clearLayers();
@@ -2484,7 +2222,7 @@
         const btnRun = document.getElementById('btnRunDrive');
         btnRun.disabled = true;
         btnRun.textContent = 'Checking…';
-        showDriveMessage('Finding your addresses and checking road conditions…', false);
+        showDriveMessage('Finding both places and checking the roads between them…', false);
         routeResultsEl.innerHTML = '';
         routeLayerGroup.clearLayers();
 
@@ -2494,15 +2232,15 @@
             geocodeAddress(toText)
           ]);
 
-          if (!startPt) throw new Error(`Could not find "${fromText}". Try adding a town name or ", IL".`);
-          if (!endPt) throw new Error(`Could not find "${toText}". Try adding a town name or ", IL".`);
+          if (!startPt) throw new Error(`Couldn\u2019t find \u201c${fromText}\u201d. Try adding the town, like \u201c${fromText}, Huntley\u201d.`);
+          if (!endPt) throw new Error(`Couldn\u2019t find \u201c${toText}\u201d. Try adding the town, like \u201c${toText}, Elgin\u201d.`);
 
           // Fetch Fastest + up to 2 alternate real driving routes from OSRM
           const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startPt.lon},${startPt.lat};${endPt.lon},${endPt.lat}?alternatives=true&overview=full&geometries=geojson`;
           const routeData = await fetchJsonWithTimeout(osrmUrl, null, 14000);
 
           if (!routeData || !Array.isArray(routeData.routes) || routeData.routes.length === 0) {
-            throw new Error('No driving route found between those two places.');
+            throw new Error('No driving route between those two places.');
           }
 
           const rawRoutes = routeData.routes.slice(0, 3);
@@ -2520,26 +2258,19 @@
             };
           });
 
-          // Highlight the safest/clearest route if there is a clear winner, otherwise Fastest
-          let bestIdx = 0;
-          let bestScore = Infinity;
-          activeRoutes.forEach((rt, idx) => {
-            const snowScore = (rt.heavyMiles * 6) + (rt.cautionMiles * 2) + (rt.minutes * 0.08);
-            if (snowScore < bestScore) {
-              bestScore = snowScore;
-              bestIdx = idx;
-            }
-          });
-          selectedRouteIdx = bestIdx;
+          // Start on the fastest route unless another one really has less snow (unreported miles never count as clear)
+          selectedRouteIdx = Math.max(0, activeRoutes.findIndex((rt, i) => i > 0 && hasLessSnow(rt, activeRoutes[0])));
 
           driveStatusMsg.classList.add('hidden');
           drawRoutesOnMap();
           renderRouteCards();
+          if (window.matchMedia('(max-width: 760px)').matches) document.body.classList.add('sheet-open');
+          routeResultsEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
         } catch (err) {
-          showDriveMessage(err.message || 'Could not check routes right now. Try again in a moment.', true);
+          showDriveMessage(err.message || 'Couldn\u2019t check the drive right now. Try again in a moment.', true);
         } finally {
           btnRun.disabled = false;
-          btnRun.textContent = 'Compare Routes';
+          btnRun.textContent = 'Check roads';
         }
       });
 
@@ -2566,7 +2297,8 @@
       function analyzeRouteAgainstIdot(routeCoords) {
         let clearMiles = 0;
         let cautionMiles = 0;
-        let heavyMiles = 0;
+        let mostlyMiles = 0;
+        let coveredMiles = 0;
         let noReportMiles = 0;
 
         // Pre-filter highways whose bounding box overlaps the route
@@ -2599,34 +2331,37 @@
             }
           }
 
-          if (matchedSeverity >= 3) heavyMiles += segMi;
+          if (matchedSeverity === 4) coveredMiles += segMi;
+          else if (matchedSeverity === 3) mostlyMiles += segMi;
           else if (matchedSeverity === 2) cautionMiles += segMi;
           else if (matched) clearMiles += segMi;
           else noReportMiles += segMi;
         }
 
-        // Plain-English verdict
-        let badgeText = 'No Live Reports';
+        // Verdict = the worst condition on the drive, in the legend's words. Little reported = say so.
+        const r = v => +v.toFixed(1);
+        let badgeText = 'Mostly no reports';
         let pillClass = 'pill-none';
-        if (heavyMiles >= 0.5) {
-          badgeText = `Heavy Snow (${heavyMiles.toFixed(1)} mi)`;
-          pillClass = 'pill-heavy';
-        } else if (cautionMiles >= 0.5) {
-          badgeText = `Caution (${cautionMiles.toFixed(1)} mi partly covered)`;
-          pillClass = 'pill-caution';
-        } else if (clearMiles >= 0.5) {
-          badgeText = 'Mostly Clear';
-          pillClass = 'pill-clear';
-        }
+        if (coveredMiles >= 0.3) { badgeText = 'Covered in places'; pillClass = 'pill-heavy'; }
+        else if (mostlyMiles >= 0.3) { badgeText = 'Mostly covered in places'; pillClass = 'pill-mostly'; }
+        else if (cautionMiles >= 0.3) { badgeText = 'Partly covered in places'; pillClass = 'pill-caution'; }
+        else if (clearMiles >= 0.5) { badgeText = noReportMiles > clearMiles ? 'Clear where reported' : 'Clear'; pillClass = 'pill-clear'; }
 
         return {
-          clearMiles: +clearMiles.toFixed(1),
-          cautionMiles: +cautionMiles.toFixed(1),
-          heavyMiles: +heavyMiles.toFixed(1),
-          noReportMiles: +noReportMiles.toFixed(1),
+          clearMiles: r(clearMiles),
+          cautionMiles: r(cautionMiles),
+          mostlyMiles: r(mostlyMiles),
+          coveredMiles: r(coveredMiles),
+          snowyMiles: r(cautionMiles + mostlyMiles + coveredMiles),
+          noReportMiles: r(noReportMiles),
           badgeText,
           pillClass
         };
+      }
+
+      // "Less snow" only when an alternative has clearly fewer snowy miles and isn't just less reported.
+      function hasLessSnow(alt, fastest) {
+        return alt.snowyMiles < fastest.snowyMiles - 0.5 && alt.noReportMiles <= fastest.noReportMiles + 2;
       }
 
       function isPointNearLines(lat, lng, lines, thresholdSq) {
@@ -2687,11 +2422,11 @@
           altLine.addTo(routeLayerGroup);
         });
 
-        // Draw selected route with crisp white casing on top
+        // Selected route on top, with a casing in the card color so it reads on light and dark maps
         const active = activeRoutes[selectedRouteIdx];
         L.polyline(active.coords, {
           pane: 'routesPane',
-          color: '#FFFFFF',
+          color: getCssColor('--bg-card'),
           weight: 9,
           opacity: 0.9
         }).addTo(routeLayerGroup);
@@ -2705,50 +2440,47 @@
 
         // Start & Finish pins
         L.circleMarker([active.startPt.lat, active.startPt.lon], {
-          pane: 'routesPane', radius: 8, color: '#FFFFFF', weight: 2.5,
-          fillColor: getCssColor('--road-clear'), fillOpacity: 1
-        }).bindTooltip('Start: ' + escapeHtml(active.startPt.label), { className: 'road-tooltip' }).addTo(routeLayerGroup);
+          pane: 'routesPane', radius: 7, color: getCssColor('--text-primary'), weight: 3,
+          fillColor: getCssColor('--bg-card'), fillOpacity: 1
+        }).bindTooltip('From ' + escapeHtml(active.startPt.label), { className: 'road-tooltip' }).addTo(routeLayerGroup);
 
         L.circleMarker([active.endPt.lat, active.endPt.lon], {
-          pane: 'routesPane', radius: 8, color: '#FFFFFF', weight: 2.5,
-          fillColor: getCssColor('--accent'), fillOpacity: 1
-        }).bindTooltip('Destination: ' + escapeHtml(active.endPt.label), { className: 'road-tooltip' }).addTo(routeLayerGroup);
+          pane: 'routesPane', radius: 8, color: getCssColor('--bg-card'), weight: 2.5,
+          fillColor: getCssColor('--text-primary'), fillOpacity: 1
+        }).bindTooltip('To ' + escapeHtml(active.endPt.label), { className: 'road-tooltip' }).addTo(routeLayerGroup);
 
         const allPts = [];
         activeRoutes.forEach(rt => rt.coords.forEach(c => allPts.push(c)));
         if (allPts.length) {
-          map.fitBounds(L.latLngBounds(allPts), { padding: [70, 70] });
+          map.fitBounds(L.latLngBounds(allPts), mapPadding());
         }
       }
 
       function renderRouteCards() {
-        const fastestMin = activeRoutes[0] ? activeRoutes[0].minutes : 0;
-
+        const fastest = activeRoutes[0];
+        let alt = 1;
         routeResultsEl.innerHTML = activeRoutes.map((rt, idx) => {
           const isSelected = idx === selectedRouteIdx;
-          let title = idx === 0 ? 'Fastest Route' : `Alternate Route ${idx}`;
-          if (idx > 0 && (rt.heavyMiles + rt.cautionMiles) < (activeRoutes[0].heavyMiles + activeRoutes[0].cautionMiles)) {
-            title = `Less Snow (Alt ${idx})`;
-          }
-          const extra = idx > 0 && rt.minutes > fastestMin ? ` (+${rt.minutes - fastestMin} min)` : '';
-
-          const breakdownParts = [];
-          if (rt.clearMiles > 0) breakdownParts.push(`${rt.clearMiles} mi clear`);
-          if (rt.cautionMiles > 0) breakdownParts.push(`${rt.cautionMiles} mi partly covered`);
-          if (rt.heavyMiles > 0) breakdownParts.push(`${rt.heavyMiles} mi heavy snow`);
-          if (rt.noReportMiles > 0) breakdownParts.push(`${rt.noReportMiles} mi have no report`);
+          const title = idx === 0 ? 'Fastest' : hasLessSnow(rt, fastest) ? 'Less snow' : 'Other route ' + alt++;
+          const extra = idx > 0 && rt.minutes > fastest.minutes ? ` (+${rt.minutes - fastest.minutes})` : '';
+          const parts = [];
+          if (rt.coveredMiles) parts.push(`${rt.coveredMiles} mi covered`);
+          if (rt.mostlyMiles) parts.push(`${rt.mostlyMiles} mi mostly covered`);
+          if (rt.cautionMiles) parts.push(`${rt.cautionMiles} mi partly covered`);
+          if (rt.clearMiles) parts.push(`${rt.clearMiles} mi clear`);
+          if (rt.noReportMiles) parts.push(`${rt.noReportMiles} mi no report`);
 
           return `
-            <button type="button" class="route-card ${isSelected ? 'selected' : ''}" data-route-idx="${idx}">
+            <button type="button" class="route-card ${isSelected ? 'selected' : ''}" data-route-idx="${idx}" aria-pressed="${isSelected}">
               <div class="route-card-top">
                 <span class="route-card-name">${escapeHtml(title)}</span>
                 <span class="route-card-time">${rt.minutes} min${escapeHtml(extra)}</span>
               </div>
               <div class="route-card-stats">
-                <span>${rt.miles} miles</span>
                 <span class="status-pill ${rt.pillClass}">${escapeHtml(rt.badgeText)}</span>
+                <span>${rt.miles} mi</span>
               </div>
-              <p class="route-detail-line">${escapeHtml(breakdownParts.join(' · ') || 'No highway reports along this drive.')}</p>
+              <p class="route-detail-line">${escapeHtml(parts.join(' · ') || 'No highway reports along this drive')}</p>
             </button>
           `;
         }).join('');
@@ -2794,11 +2526,11 @@
         document.getElementById('roadDetailCard').classList.add('hidden');
       });
 
-      function setMainStatus(state, text, timeStr) {
-        const dot = document.getElementById('mainStatusDot');
-        dot.className = 'status-dot ' + state;
+      // meta: the small line about the feed itself ("Live · Checked 6:02 AM"); text: what the roads are like
+      function setMainStatus(state, text, meta) {
+        document.getElementById('mainStatusDot').className = 'status-dot ' + state;
         document.getElementById('mainStatusText').textContent = text;
-        document.getElementById('mainStatusTime').textContent = timeStr || '';
+        document.getElementById('mainStatusTime').textContent = state === 'live' ? 'Live · ' + meta : (meta || 'Checking');
       }
 
       function renderDataInfoModal() {
@@ -2836,7 +2568,16 @@
       // Collapse / Reopen Main Panel
       const panelShell = document.getElementById('panelShell');
       const btnReopenPanel = document.getElementById('btnReopenPanel');
+      const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
+      const btnSheetHandle = document.getElementById('btnSheetHandle');
+      function toggleSheet() {
+        const open = document.body.classList.toggle('sheet-open');
+        btnSheetHandle.setAttribute('aria-expanded', String(open));
+        btnSheetHandle.setAttribute('aria-label', open ? 'Show less' : 'Show more');
+      }
+      btnSheetHandle.addEventListener('click', toggleSheet);
       document.getElementById('btnCollapse').addEventListener('click', () => {
+        if (isPhone()) { toggleSheet(); return; }
         panelShell.classList.add('hidden');
         btnReopenPanel.classList.remove('hidden');
         document.body.classList.add('panel-collapsed');
@@ -2847,12 +2588,40 @@
         document.body.classList.remove('panel-collapsed');
       });
 
-      // Warm Light / Dark Charcoal Theme Toggle
-      document.getElementById('btnTheme').addEventListener('click', () => {
-        currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+      function paintThemeButton() {
         document.documentElement.setAttribute('data-theme', currentTheme);
         document.getElementById('themeIconMoon').classList.toggle('hidden', currentTheme === 'dark');
         document.getElementById('themeIconSun').classList.toggle('hidden', currentTheme === 'light');
+        const label = currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+        const btn = document.getElementById('btnTheme');
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+      }
+      paintThemeButton();
+
+      // My location: asked once on open (opens the map there if it's inside the six counties), and on the button.
+      const btnLocate = document.getElementById('btnLocate');
+      let locationDot = null;
+      function showMyLocation(fromButton) {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(pos => {
+          const ll = [pos.coords.latitude, pos.coords.longitude];
+          if (locationDot) locationDot.setLatLng(ll);
+          else locationDot = L.circleMarker(ll, { radius: 7, color: '#FFFFFF', weight: 2.5, fillColor: '#2563EB', fillOpacity: 1, interactive: false }).addTo(map);
+          btnLocate.classList.add('on');
+          const inside = ll[0] >= REGION_BOUNDS.minLat && ll[0] <= REGION_BOUNDS.maxLat && ll[1] >= REGION_BOUNDS.minLng && ll[1] <= REGION_BOUNDS.maxLng;
+          if (inside || fromButton) map.setView(ll, 12);
+        }, () => {
+          if (fromButton) { btnLocate.title = 'Location is off for this site'; btnLocate.setAttribute('aria-label', 'Location is off for this site'); }
+        }, { maximumAge: 5 * 60 * 1000, timeout: 10000 });
+      }
+      btnLocate.addEventListener('click', () => showMyLocation(true));
+
+      // Light / dark toggle
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+        try { localStorage.setItem('plowwatch_theme', currentTheme); } catch (e) {}
+        paintThemeButton();
         applyBasemap();
         renderCounties();
         renderIdotHighways();
@@ -2865,7 +2634,7 @@
         }
       });
 
-      // Map Style Switcher (Clean Map vs Detailed Streets)
+      // Map background: Simple (built-in Census map) or Street map (OpenStreetMap tiles)
       document.querySelectorAll('[data-mapstyle]').forEach(btn => {
         btn.addEventListener('click', () => {
           currentMapStyle = btn.dataset.mapstyle;
@@ -2943,6 +2712,7 @@
       renderDataInfoModal();
       refreshAll();
       fetchPlows();
+      showMyLocation(false);
       scheduleLocalStreetsUpdate();
     }
   </script>
